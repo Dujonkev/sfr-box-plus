@@ -1,0 +1,133 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SFR Box Plus",
+        "description": "Address of your SFR box (usually 192.168.1.1).",
+        "data": {
+          "host": "Box address"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the box on your local network."
+        }
+      },
+      "pair_menu": {
+        "title": "Pairing",
+        "description": "Pair Home Assistant with the box by pressing its WPS button. Pairing unlocks rebooting the box; without it you still get the sensors and connected-device tracking.",
+        "menu_options": {
+          "pair": "Pair with the WPS button",
+          "skip": "Continue without pairing"
+        }
+      },
+      "pair_failed": {
+        "title": "Pairing failed",
+        "description": "The box did not detect a WPS button press ({reason}). You can try again.",
+        "menu_options": {
+          "pair": "Try again",
+          "skip": "Continue without pairing"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Pair the box again",
+        "description": "Pairing with the box has expired (for example after the box restarted). Click Submit, then hold the box's WPS button for 2–3 seconds."
+      }
+    },
+    "progress": {
+      "wait_button": "Now hold the **WPS** button on your SFR box for **2–3 seconds**, then release it. Home Assistant waits {seconds} seconds for the press; if nothing happens, press it again."
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the box at this address.",
+      "not_sfr_box": "This device does not respond like an SFR box.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This box is already configured.",
+      "reauth_successful": "Box paired again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "SFR Box Plus",
+        "description": "Choose the devices whose presence Home Assistant should track. Unticking a device removes its tracker.",
+        "data": {
+          "tracked_devices": "Devices to track",
+          "track_new_devices": "Track all devices (creates one device per network equipment)"
+        },
+        "data_description": {
+          "tracked_devices": "Devices seen by the box.",
+          "track_new_devices": "Not recommended on a large network: creates dozens of devices."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "internet": {
+        "name": "Internet"
+      },
+      "ipv6": {
+        "name": "IPv6"
+      },
+      "fiber": {
+        "name": "Fiber"
+      },
+      "paired": {
+        "name": "Paired"
+      }
+    },
+    "sensor": {
+      "connected_devices": {
+        "name": "Connected devices",
+        "unit_of_measurement": "devices"
+      },
+      "wifi_2_4_devices": {
+        "name": "Wi-Fi 2.4 GHz devices",
+        "unit_of_measurement": "devices"
+      },
+      "wifi_5_devices": {
+        "name": "Wi-Fi 5 GHz devices",
+        "unit_of_measurement": "devices"
+      },
+      "ethernet_devices": {
+        "name": "Ethernet devices",
+        "unit_of_measurement": "devices"
+      },
+      "wan_ip": {
+        "name": "WAN IP address"
+      },
+      "wan_ipv6": {
+        "name": "IPv6 prefix"
+      },
+      "wan_connected_since": {
+        "name": "Connected to internet since"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "power_voltage": {
+        "name": "Supply voltage"
+      },
+      "net_infra": {
+        "name": "Line type"
+      }
+    }
+  },
+  "exceptions": {
+    "not_paired": {
+      "message": "The box is not paired: pair it again with the WPS button."
+    },
+    "reboot_failed": {
+      "message": "Rebooting the box failed: {error}"
+    }
+  },
+  "issues": {
+    "pairing_lost": {
+      "title": "SFR box needs pairing again",
+      "description": "Pairing with the SFR box has expired. Sensors and device tracking keep working, but rebooting is unavailable. Open Settings → Devices & services to pair again with the WPS button."
+    }
+  }
+}

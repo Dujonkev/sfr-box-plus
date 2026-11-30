@@ -1,0 +1,259 @@
+"""Client de l'API REST locale des box SFR (/api/1.0/, réponses XML).
+
+Les méthodes publiques (infos box, WAN, fibre, appareils connectés) ne
+demandent aucune authentification. Les méthodes privées (redémarrage…)
+demandent un jeton, obtenu ici par appui sur le bouton WPS de la box :
+
+1. ``auth.getToken`` renvoie un jeton et la méthode autorisée (``button``) ;
+2. ``auth.checkToken`` attend (environ 30 s par appel) que l'on appuie sur le
+   bouton : erreur 203 tant que ce n'est pas fait, ``stat="ok"`` ensuite.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import logging
+import time
+from typing import Any
+import xml.etree.ElementTree as ET
+
+import aiohttp
+
+_LOGGER = logging.getLogger(__name__)
+
+API_PATH = "/api/1.0/"
+TIMEOUT = aiohttp.ClientTimeout(total=15)
+# auth.checkToken bloque environ 30 s en attendant l'appui sur le bouton.
+CHECK_TOKEN_TIMEOUT = aiohttp.ClientTimeout(total=45)
+
+ERR_AUTH_NEEDED = "115"
+ERR_INVALID_TOKEN = "201"
+ERR_BUTTON_NOT_PUSHED = "203"
+AUTH_ERRORS = {ERR_AUTH_NEEDED, ERR_INVALID_TOKEN, "204", "205"}
+
+
+class SfrBoxError(Exception):
+    """Erreur de communication avec la box."""
+
+
+class SfrBoxAuthError(SfrBoxError):
+    """Jeton absent, expiré ou refusé."""
+
+
+class SfrBoxButtonNotPushed(SfrBoxError):
+    """Le bouton de la box n'a pas (encore) été pressé."""
+
+
+class SfrBoxApiError(SfrBoxError):
+    """La box a répondu par une erreur."""
+
+    def __init__(self, method: str, code: str, msg: str) -> None:
+        super().__init__(f"{method} : erreur {code} ({msg})")
+        self.code = code
+        self.msg = msg
+
+
+@dataclass(slots=True)
+class Host:
+    """Appareil connu de la box."""
+
+    mac: str
+    name: str
+    ip: str
+    iface: str
+    online: bool
+
+    @property
+    def connection(self) -> str:
+        """``wifi_2_4``, ``wifi_5``, ``ethernet`` ou ``unknown``."""
+        if self.iface == "wlan0":
+            return "wifi_2_4"
+        if self.iface.startswith("wlan"):
+            return "wifi_5"
+        if self.iface.startswith("lan"):
+            return "ethernet"
+        return "unknown"
+
+
+@dataclass(slots=True)
+class BoxData:
+    """Instantané des données publiques de la box."""
+
+    system: dict[str, str] = field(default_factory=dict)
+    wan: dict[str, str] = field(default_factory=dict)
+    ftth: dict[str, str] = field(default_factory=dict)
+    hosts: dict[str, Host] = field(default_factory=dict)
+    authenticated: bool = False
+
+
+def _parse(method: str, text: str) -> ET.Element:
+    """Analyse une réponse XML et lève l'exception adaptée en cas d'erreur."""
+    try:
+        root = ET.fromstring(text.strip())
+    except ET.ParseError as err:
+        raise SfrBoxError(f"{method} : réponse illisible") from err
+    if root.tag != "rsp":
+        raise SfrBoxError(f"{method} : réponse inattendue <{root.tag}>")
+    if root.get("stat") == "ok":
+        return root
+    err = root.find("err")
+    code = err.get("code", "") if err is not None else ""
+    msg = err.get("msg", "") if err is not None else ""
+    if code == ERR_BUTTON_NOT_PUSHED:
+        raise SfrBoxButtonNotPushed(msg)
+    if code in AUTH_ERRORS:
+        raise SfrBoxAuthError(f"{method} : {msg or code}")
+    raise SfrBoxApiError(method, code, msg)
+
+
+class SfrBoxClient:
+    """Accès à l'API REST locale d'une box SFR."""
+
+    def __init__(
+        self, session: aiohttp.ClientSession, host: str, token: str | None = None
+    ) -> None:
+        """Initialise le client (``host`` : IP ou nom, avec ou sans http://)."""
+        host = host.strip().rstrip("/")
+        if not host.startswith(("http://", "https://")):
+            host = f"http://{host}"
+        self._base = host
+        self._session = session
+        self.token = token
+
+    @property
+    def base_url(self) -> str:
+        """Adresse de l'interface web de la box."""
+        return self._base
+
+    async def _call(
+        self,
+        method: str,
+        *,
+        token: str | None = None,
+        post: bool = False,
+        request_timeout: aiohttp.ClientTimeout = TIMEOUT,
+        **params: str,
+    ) -> ET.Element:
+        query = {"method": method, **params}
+        if token:
+            query["token"] = token
+        try:
+            async with self._session.request(
+                "POST" if post else "GET",
+                f"{self._base}{API_PATH}",
+                params=query,
+                timeout=request_timeout,
+            ) as resp:
+                resp.raise_for_status()
+                text = await resp.text()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise SfrBoxError(f"{method} : box injoignable ({err})") from err
+        return _parse(method, text)
+
+    async def _private(self, method: str, *, post: bool = False) -> ET.Element:
+        if not self.token:
+            raise SfrBoxAuthError("Box non appairée")
+        return await self._call(method, token=self.token, post=post)
+
+    # --- Méthodes publiques -------------------------------------------------
+
+    async def _attrs(self, method: str, tag: str) -> dict[str, str]:
+        node = (await self._call(method)).find(tag)
+        return dict(node.attrib) if node is not None else {}
+
+    async def system_info(self) -> dict[str, str]:
+        """Modèle, MAC, firmware, uptime, température…"""
+        return await self._attrs("system.getInfo", "system")
+
+    async def wan_info(self) -> dict[str, str]:
+        """État de la connexion internet (IPv4/IPv6)."""
+        return await self._attrs("wan.getInfo", "wan")
+
+    async def ftth_info(self) -> dict[str, str]:
+        """État du lien fibre (vide si la box n'est pas en fibre)."""
+        try:
+            return await self._attrs("ftth.getInfo", "ftth")
+        except SfrBoxApiError:
+            return {}
+
+    async def hosts(self) -> dict[str, Host]:
+        """Appareils connus de la box, indexés par adresse MAC."""
+        root = await self._call("lan.getHostsList")
+        hosts: dict[str, Host] = {}
+        for node in root.iter("host"):
+            mac = node.get("mac", "").lower()
+            if not mac:
+                continue
+            hosts[mac] = Host(
+                mac=mac,
+                name=node.get("name", ""),
+                ip=node.get("ip", ""),
+                iface=node.get("iface", ""),
+                online=node.get("status") == "online",
+            )
+        return hosts
+
+    # --- Authentification par bouton --------------------------------------
+
+    async def request_token(self) -> tuple[str, str]:
+        """Demande un nouveau jeton. Renvoie ``(jeton, méthodes autorisées)``."""
+        auth = (await self._call("auth.getToken")).find("auth")
+        if auth is None or not auth.get("token"):
+            raise SfrBoxError("auth.getToken : pas de jeton")
+        return auth.get("token", ""), auth.get("method", "")
+
+    async def wait_for_button(self, token: str, max_wait: float = 120) -> str:
+        """Attend l'appui sur le bouton de la box et renvoie le jeton validé.
+
+        Lève ``TimeoutError`` si personne n'a appuyé dans le délai.
+        """
+        deadline = time.monotonic() + max_wait
+        while True:
+            try:
+                root = await self._call(
+                    "auth.checkToken", token=token, request_timeout=CHECK_TOKEN_TIMEOUT
+                )
+            except SfrBoxButtonNotPushed:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError from None
+                continue
+            auth = root.find("auth")
+            validated = auth.get("token") if auth is not None else None
+            self.token = validated or token
+            return self.token
+
+    # --- Méthodes privées ---------------------------------------------------
+
+    async def keepalive(self) -> None:
+        """Utilise le jeton pour vérifier qu'il est toujours valide."""
+        await self._private("voip.getInfo")
+
+    async def reboot(self) -> None:
+        """Redémarre la box."""
+        await self._private("system.reboot", post=True)
+
+    async def fetch(self) -> BoxData:
+        """Récupère toutes les données publiques, plus l'état du jeton."""
+        data = BoxData(
+            system=await self.system_info(),
+            wan=await self.wan_info(),
+            ftth=await self.ftth_info(),
+            hosts=await self.hosts(),
+        )
+        if self.token:
+            try:
+                await self.keepalive()
+            except SfrBoxAuthError:
+                _LOGGER.debug("Jeton de la box SFR expiré")
+                self.token = None
+            else:
+                data.authenticated = True
+        return data
+
+
+def as_int(value: Any) -> int | None:
+    """Convertit une valeur de l'API en entier (None si vide ou invalide)."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

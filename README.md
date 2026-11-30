@@ -49,27 +49,29 @@ configuration, puis redémarrez Home Assistant.
 **Paramètres → Appareils et services → Ajouter une intégration → SFR Box Plus**
 
 1. Indiquez l'adresse de la box (en général `192.168.1.1`).
-2. Choisissez **Appairer avec le bouton WPS**, puis **appuyez brièvement sur le bouton
-   WPS de la box** : Home Assistant attend l'appui pendant 2 minutes.
+2. Choisissez **Appairer avec le bouton WPS**, puis **maintenez le bouton WPS de la box
+   enfoncé 2 à 3 secondes** : Home Assistant attend l'appui pendant 2 minutes. Un appui
+   trop bref n'est pas toujours détecté : recommencez si besoin.
    Vous pouvez aussi choisir **Continuer sans appairage** (tout sauf le redémarrage).
 
 Si l'appairage expire (par exemple après un redémarrage de la box), les capteurs
 continuent de fonctionner et Home Assistant vous propose de **réappairer** : il
-suffit d'appuyer à nouveau sur le bouton WPS.
+suffit de maintenir à nouveau le bouton WPS 2 à 3 secondes.
 
 > Appuyer sur le bouton WPS ouvre aussi l'appairage Wi-Fi WPS de la box pendant
 > deux minutes, comme d'habitude : c'est sans conséquence.
 
 ### Suivi des appareils
 
-Un traceur de présence est créé pour chaque appareil vu par la box. Comme pour les
-autres intégrations de routeurs, il n'est **activé d'office que si l'appareil est
-déjà connu de Home Assistant** (même adresse MAC, par exemple votre téléphone via
-l'application mobile). Les autres sont créés désactivés : activez ceux qui vous
-intéressent dans **Paramètres → Entités**.
+Pour ne pas créer des dizaines d'appareils vides, un traceur de présence n'est créé que pour :
 
-L'option **Suivre automatiquement les nouveaux appareils** (⚙️ Configurer) permet de
-ne plus créer de traceur pour les appareils qui apparaissent ensuite.
+- les appareils **déjà connus de Home Assistant** (même adresse MAC, par exemple votre
+  téléphone via l'application mobile) : automatiquement ;
+- les appareils que vous **cochez** dans **⚙️ Configurer → Appareils à suivre**
+  (liste des appareils vus par la box, avec leur nom et leur adresse MAC).
+
+L'option **Suivre tous les appareils** crée un traceur pour chaque équipement du
+réseau ; elle est déconseillée sur un grand réseau.
 
 ## Bon à savoir
 
@@ -109,12 +111,12 @@ MIT
 
 **SFR Box Plus** is an unofficial, fully local Home Assistant integration for SFR
 (France) internet boxes, tested on the SFR Box 8. Compared to the core SFR Box
-integration it adds **presence tracking for every connected device**, device counts
+integration it adds **presence tracking for the connected devices you choose**, device counts
 per connection type (Wi-Fi 2.4 GHz / 5 GHz / Ethernet), WAN/IPv6/fiber status,
 temperature and uptime sensors, and a **reboot button**.
 
-Setup needs no password: enter the box address, then **press the WPS button on the
-box** to pair (or skip pairing and get everything except reboot). If pairing expires,
+Setup needs no password: enter the box address, then **hold the WPS button on the
+box for 2–3 seconds** to pair (or skip pairing and get everything except reboot). If pairing expires,
 Home Assistant asks you to press the button again; sensors keep working meanwhile.
 
 Install through HACS (custom repository `https://github.com/Dujonkev/sfr-box-plus`,

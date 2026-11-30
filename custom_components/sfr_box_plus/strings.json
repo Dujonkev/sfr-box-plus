@@ -29,11 +29,11 @@
       },
       "reauth_confirm": {
         "title": "Pair the box again",
-        "description": "Pairing with the box has expired (for example after the box restarted). Click Submit, then briefly press the box's WPS button."
+        "description": "Pairing with the box has expired (for example after the box restarted). Click Submit, then hold the box's WPS button for 2–3 seconds."
       }
     },
     "progress": {
-      "wait_button": "Now briefly press the **WPS** button on your SFR box. Home Assistant waits {seconds} seconds for the press."
+      "wait_button": "Now hold the **WPS** button on your SFR box for **2–3 seconds**, then release it. Home Assistant waits {seconds} seconds for the press; if nothing happens, press it again."
     },
     "error": {
       "cannot_connect": "Cannot reach the box at this address.",
@@ -49,11 +49,14 @@
     "step": {
       "init": {
         "title": "SFR Box Plus",
+        "description": "Choose the devices whose presence Home Assistant should track. Devices already known to Home Assistant (same MAC address, e.g. your phone with the companion app) are tracked automatically.",
         "data": {
-          "track_new_devices": "Automatically track new devices"
+          "tracked_devices": "Devices to track",
+          "track_new_devices": "Track all devices (creates one device per network equipment)"
         },
         "data_description": {
-          "track_new_devices": "Creates a presence tracker for every new device seen by the box."
+          "tracked_devices": "Devices seen by the box.",
+          "track_new_devices": "Not recommended on a large network: creates dozens of devices."
         }
       }
     }

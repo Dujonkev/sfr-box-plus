@@ -18,9 +18,22 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import SfrBoxClient, SfrBoxError
-from .const import BUTTON_TIMEOUT, CONF_TOKEN, CONF_TRACK_NEW, DEFAULT_HOST, DOMAIN
+from .const import (
+    BUTTON_TIMEOUT,
+    CONF_TOKEN,
+    CONF_TRACK_NEW,
+    CONF_TRACKED,
+    DEFAULT_HOST,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -167,18 +180,43 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SfrBoxPlusOptionsFlow(OptionsFlow):
-    """Options : suivi automatique des nouveaux appareils."""
+    """Options : appareils à suivre."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Formulaire d'options."""
+        """Choix des appareils suivis par la présence."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(CONF_TRACK_NEW, True)
+        options = dict(self.config_entry.options)
+        current = [m.lower() for m in options.get(CONF_TRACKED, [])]
+        hosts: dict[str, str] = {}
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is not None and coordinator.data is not None:
+            for mac, host in sorted(
+                coordinator.data.hosts.items(), key=lambda i: (i[1].name or "~", i[0])
+            ):
+                label = f"{host.name} ({mac.upper()})" if host.name else mac.upper()
+                hosts[mac] = label
+        for mac in current:
+            hosts.setdefault(mac, mac.upper())
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
-                {vol.Required(CONF_TRACK_NEW, default=current): bool}
+                {
+                    vol.Optional(CONF_TRACKED, default=current): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(value=mac, label=label)
+                                for mac, label in hosts.items()
+                            ],
+                            multiple=True,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_TRACK_NEW, default=options.get(CONF_TRACK_NEW, False)
+                    ): bool,
+                }
             ),
         )

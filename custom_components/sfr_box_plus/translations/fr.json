@@ -29,11 +29,11 @@
       },
       "reauth_confirm": {
         "title": "Réappairer la box",
-        "description": "L'appairage avec la box a expiré (redémarrage de la box, par exemple). Cliquez sur Valider, puis appuyez brièvement sur le bouton WPS de la box."
+        "description": "L'appairage avec la box a expiré (redémarrage de la box, par exemple). Cliquez sur Valider, puis maintenez le bouton WPS de la box enfoncé 2 à 3 secondes."
       }
     },
     "progress": {
-      "wait_button": "Appuyez maintenant brièvement sur le bouton **WPS** de votre box SFR. Home Assistant attend l'appui pendant {seconds} secondes."
+      "wait_button": "Maintenez maintenant le bouton **WPS** de votre box SFR enfoncé **2 à 3 secondes**, puis relâchez. Home Assistant attend l'appui pendant {seconds} secondes ; si rien ne se passe, recommencez l'appui."
     },
     "error": {
       "cannot_connect": "Impossible de joindre la box à cette adresse.",
@@ -49,11 +49,14 @@
     "step": {
       "init": {
         "title": "SFR Box Plus",
+        "description": "Choisissez les appareils dont Home Assistant doit suivre la présence. Les appareils déjà connus de Home Assistant (même adresse MAC, par exemple votre téléphone avec l'application mobile) sont suivis automatiquement.",
         "data": {
-          "track_new_devices": "Suivre automatiquement les nouveaux appareils"
+          "tracked_devices": "Appareils à suivre",
+          "track_new_devices": "Suivre tous les appareils (crée un appareil par équipement du réseau)"
         },
         "data_description": {
-          "track_new_devices": "Crée un traceur de présence pour chaque nouvel appareil vu par la box."
+          "tracked_devices": "Liste des appareils vus par la box.",
+          "track_new_devices": "Déconseillé sur un grand réseau : crée des dizaines d'appareils."
         }
       }
     }

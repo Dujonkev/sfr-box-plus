@@ -69,14 +69,23 @@ async def test_entities(
     tablet = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04")
     assert hass.states.get(phone).state == STATE_HOME
     assert hass.states.get(phone).attributes["connection"] == "wifi_5"
-    # Appareil inconnu de HA : tracker créé mais désactivé (pas d'inondation).
-    assert registry.async_get(tablet).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    # Appareil inconnu de HA : pas de traceur (ni d'appareil vide) par défaut.
+    assert tablet is None
+    # Seulement la box et le téléphone déjà connu : aucun appareil vide.
+    assert len(dr.async_entries_for_config_entry(dr.async_get(hass), config_entry.entry_id)) == 2
 
-    # Une fois activé, il suit l'état vu par la box.
-    registry.async_update_entity(tablet, disabled_by=None)
-    await hass.config_entries.async_reload(config_entry.entry_id)
+    # Coché dans les options : son traceur apparaît et suit l'état vu par la box.
+    hass.config_entries.async_update_entry(
+        config_entry, options={"tracked_devices": ["aa:bb:cc:00:00:04"]}
+    )
     await hass.async_block_till_done()
+    tablet = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04")
     assert hass.states.get(tablet).state == STATE_NOT_HOME
+
+    # Décoché : le traceur est retiré.
+    hass.config_entries.async_update_entry(config_entry, options={"tracked_devices": []})
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04") is None
 
 
 async def test_reboot(
@@ -138,6 +147,8 @@ async def test_new_device_tracked(
     from .conftest import HOSTS
 
     mock_box(aioclient_mock)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, options={"track_new_devices": True})
     await _setup(hass, config_entry)
     aioclient_mock.clear_requests()
     mock_box(

@@ -116,12 +116,21 @@ async def test_reauth(
 async def test_options(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
 ) -> None:
-    """Option de suivi des nouveaux appareils."""
+    """Options : choix des appareils suivis."""
+    mock_box(aioclient_mock)
     config_entry.add_to_hass(hass)
-    with patch(SETUP, return_value=True):
-        result = await hass.config_entries.options.async_init(config_entry.entry_id)
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {"track_new_devices": False}
-        )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    labels = result["data_schema"].schema["tracked_devices"].config["options"]
+    assert {"value": "aa:bb:cc:00:00:04", "label": "Tablette (AA:BB:CC:00:00:04)"} in labels
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"tracked_devices": ["aa:bb:cc:00:00:04"], "track_new_devices": False},
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {"track_new_devices": False}
+    assert config_entry.options == {
+        "tracked_devices": ["aa:bb:cc:00:00:04"],
+        "track_new_devices": False,
+    }

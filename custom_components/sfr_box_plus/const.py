@@ -7,6 +7,7 @@ MANUFACTURER = "SFR"
 
 CONF_TOKEN = "token"
 CONF_TRACK_NEW = "track_new_devices"
+CONF_TRACKED = "tracked_devices"
 
 DEFAULT_HOST = "192.168.1.1"
 UPDATE_INTERVAL = timedelta(seconds=30)

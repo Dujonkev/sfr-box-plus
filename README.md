@@ -63,12 +63,10 @@ suffit de maintenir à nouveau le bouton WPS 2 à 3 secondes.
 
 ### Suivi des appareils
 
-Pour ne pas créer des dizaines d'appareils vides, un traceur de présence n'est créé que pour :
-
-- les appareils **déjà connus de Home Assistant** (même adresse MAC, par exemple votre
-  téléphone via l'application mobile) : automatiquement ;
-- les appareils que vous **cochez** dans **⚙️ Configurer → Appareils à suivre**
-  (liste des appareils vus par la box, avec leur nom et leur adresse MAC).
+Pour ne pas créer des dizaines d'appareils, aucun traceur n'est créé d'office :
+cochez les appareils à suivre dans **⚙️ Configurer → Appareils à suivre** (liste des
+appareils vus par la box, avec leur nom et leur adresse MAC). Les décocher supprime
+leur traceur.
 
 L'option **Suivre tous les appareils** crée un traceur pour chaque équipement du
 réseau ; elle est déconseillée sur un grand réseau.

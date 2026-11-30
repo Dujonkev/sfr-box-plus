@@ -49,7 +49,7 @@
     "step": {
       "init": {
         "title": "SFR Box Plus",
-        "description": "Choisissez les appareils dont Home Assistant doit suivre la présence. Les appareils déjà connus de Home Assistant (même adresse MAC, par exemple votre téléphone avec l'application mobile) sont suivis automatiquement.",
+        "description": "Choisissez les appareils dont Home Assistant doit suivre la présence. Décocher un appareil supprime son traceur.",
         "data": {
           "tracked_devices": "Appareils à suivre",
           "track_new_devices": "Suivre tous les appareils (crée un appareil par équipement du réseau)"

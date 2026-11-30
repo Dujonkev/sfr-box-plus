@@ -25,6 +25,13 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
+def _assert_no_empty_device(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Chaque appareil de l'intégration porte au moins une entité."""
+    ent_reg = er.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        assert er.async_entries_for_device(ent_reg, device.id), device.name
+
+
 def _entity(hass: HomeAssistant, domain: str, key: str, entry: MockConfigEntry) -> str:
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{entry.unique_id}_{key}")
@@ -37,12 +44,9 @@ async def test_entities(
 ) -> None:
     """Capteurs, capteurs binaires et trackers créés avec les bonnes valeurs."""
     mock_box(aioclient_mock)
-    # Un appareil déjà connu de HA (même MAC) : son tracker est activé d'office.
-    other = MockConfigEntry(domain="other")
-    other.add_to_hass(hass)
-    dr.async_get(hass).async_get_or_create(
-        config_entry_id=other.entry_id,
-        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:01")},
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={"tracked_devices": ["aa:bb:cc:00:00:01"]}
     )
     await _setup(hass, config_entry)
     assert config_entry.state is ConfigEntryState.LOADED
@@ -69,10 +73,9 @@ async def test_entities(
     tablet = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04")
     assert hass.states.get(phone).state == STATE_HOME
     assert hass.states.get(phone).attributes["connection"] == "wifi_5"
-    # Appareil inconnu de HA : pas de traceur (ni d'appareil vide) par défaut.
+    # Appareil non coché : pas de traceur ni d'appareil.
     assert tablet is None
-    # Seulement la box et le téléphone déjà connu : aucun appareil vide.
-    assert len(dr.async_entries_for_config_entry(dr.async_get(hass), config_entry.entry_id)) == 2
+    _assert_no_empty_device(hass, config_entry)
 
     # Coché dans les options : son traceur apparaît et suit l'état vu par la box.
     hass.config_entries.async_update_entry(
@@ -82,10 +85,12 @@ async def test_entities(
     tablet = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04")
     assert hass.states.get(tablet).state == STATE_NOT_HOME
 
-    # Décoché : le traceur est retiré.
+    # Décochés : traceurs et appareils retirés, seule la box reste.
     hass.config_entries.async_update_entry(config_entry, options={"tracked_devices": []})
     await hass.async_block_till_done()
     assert registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04") is None
+    assert registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:01") is None
+    _assert_no_empty_device(hass, config_entry)
 
 
 async def test_reboot(

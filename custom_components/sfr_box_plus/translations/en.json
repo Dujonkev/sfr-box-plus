@@ -49,7 +49,7 @@
     "step": {
       "init": {
         "title": "SFR Box Plus",
-        "description": "Choose the devices whose presence Home Assistant should track. Devices already known to Home Assistant (same MAC address, e.g. your phone with the companion app) are tracked automatically.",
+        "description": "Choose the devices whose presence Home Assistant should track. Unticking a device removes its tracker.",
         "data": {
           "tracked_devices": "Devices to track",
           "track_new_devices": "Track all devices (creates one device per network equipment)"

@@ -18,31 +18,23 @@ from .coordinator import SfrBoxCoordinator
 PARALLEL_UPDATES = 0
 
 
-def _known_elsewhere(hass: HomeAssistant, entry_id: str, mac: str) -> bool:
-    """Vrai si l'appareil existe déjà dans HA via une autre intégration."""
-    device = dr.async_get(hass).async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, mac)}
-    )
-    return device is not None and any(e != entry_id for e in device.config_entries)
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SfrBoxConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crée un traceur pour les appareils choisis ou déjà connus de HA.
+    """Crée un traceur pour les appareils choisis dans les options.
 
-    Pour ne pas créer des dizaines d'appareils vides, un traceur n'est ajouté
-    que si l'appareil est coché dans les options, déjà connu d'une autre
-    intégration (même MAC), ou si « suivre tous les appareils » est activé.
+    Pour ne pas créer des dizaines d'appareils, un traceur n'est ajouté que si
+    l'appareil est coché dans les options, ou si « suivre tous les appareils »
+    est activé.
     """
     coordinator = entry.runtime_data
     track_all = entry.options.get(CONF_TRACK_NEW, False)
     selected = {mac.lower() for mac in entry.options.get(CONF_TRACKED, [])}
 
     def wanted(mac: str) -> bool:
-        return track_all or mac in selected or _known_elsewhere(hass, entry.entry_id, mac)
+        return track_all or mac in selected
 
     # Nettoyage : traceurs (et appareils vides) qui ne sont plus voulus.
     ent_reg = er.async_get(hass)

@@ -1,0 +1,166 @@
+"""Tests de l'intégration chargée (capteurs, trackers, bouton, jeton expiré)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+from homeassistant.util import dt as dt_util
+
+from custom_components.sfr_box_plus.const import CONF_TOKEN, DOMAIN
+from custom_components.sfr_box_plus.diagnostics import async_get_config_entry_diagnostics
+
+from .conftest import URL, mock_box
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def _entity(hass: HomeAssistant, domain: str, key: str, entry: MockConfigEntry) -> str:
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{entry.unique_id}_{key}")
+    assert entity_id, key
+    return entity_id
+
+
+async def test_entities(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Capteurs, capteurs binaires et trackers créés avec les bonnes valeurs."""
+    mock_box(aioclient_mock)
+    # Un appareil déjà connu de HA (même MAC) : son tracker est activé d'office.
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id,
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:01")},
+    )
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+
+    def state(domain: str, key: str) -> str:
+        return hass.states.get(_entity(hass, domain, key, config_entry)).state
+
+    assert state("sensor", "connected_devices") == "3"
+    assert state("sensor", "wifi_5_devices") == "1"
+    assert state("sensor", "wifi_2_4_devices") == "1"
+    assert state("sensor", "ethernet_devices") == "1"
+    assert state("sensor", "wan_ip") == "203.0.113.7"
+    assert state("sensor", "temperature") == "35.0"
+    assert state("binary_sensor", "internet") == "on"
+    assert state("binary_sensor", "fiber") == "on"
+    assert state("binary_sensor", "paired") == "on"
+    assert state("button", "reboot") != STATE_UNAVAILABLE
+
+    boot = dt_util.parse_datetime(state("sensor", "last_boot"))
+    assert abs((dt_util.utcnow() - boot).total_seconds() - 3446687) < 120
+
+    registry = er.async_get(hass)
+    phone = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:01")
+    tablet = registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:04")
+    assert hass.states.get(phone).state == STATE_HOME
+    assert hass.states.get(phone).attributes["connection"] == "wifi_5"
+    # Appareil inconnu de HA : tracker créé mais désactivé (pas d'inondation).
+    assert registry.async_get(tablet).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+    # Une fois activé, il suit l'état vu par la box.
+    registry.async_update_entity(tablet, disabled_by=None)
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(tablet).state == STATE_NOT_HOME
+
+
+async def test_reboot(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Le bouton envoie system.reboot en POST avec le jeton."""
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    await hass.services.async_call(
+        "button", "press", {"entity_id": _entity(hass, "button", "reboot", config_entry)}, blocking=True
+    )
+    method, url, _, _ = aioclient_mock.mock_calls[-1]
+    assert method == "POST"
+    assert url.query["method"] == "system.reboot"
+
+
+async def test_token_lost(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Jeton expiré : capteurs toujours là, bouton indisponible, réappairage proposé."""
+    mock_box(aioclient_mock, token_valid=False)
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.data[CONF_TOKEN] is None
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"pairing_lost_{config_entry.entry_id}")
+    assert issue is not None
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert any(f["context"]["source"] == "reauth" for f in flows)
+    assert hass.states.get(_entity(hass, "sensor", "connected_devices", config_entry)).state == "3"
+
+
+async def test_unpaired_button(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Sans appairage, le bouton de redémarrage est indisponible."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="6c:38:a1:00:00:01", data={"host": "192.168.1.1", CONF_TOKEN: None}
+    )
+    mock_box(aioclient_mock)
+    await _setup(hass, entry)
+    assert hass.states.get(_entity(hass, "button", "reboot", entry)).state == STATE_UNAVAILABLE
+    assert hass.states.get(_entity(hass, "binary_sensor", "paired", entry)).state == "off"
+
+
+async def test_box_unreachable(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Box injoignable au démarrage : nouvel essai plus tard."""
+    aioclient_mock.get(URL, exc=TimeoutError())
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_new_device_tracked(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Un appareil qui apparaît plus tard reçoit son tracker."""
+    from .conftest import HOSTS
+
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    aioclient_mock.clear_requests()
+    mock_box(
+        aioclient_mock,
+        hosts=HOSTS.replace(
+            "</rsp>",
+            '<host type="pc" name="Nouveau" ip="192.168.1.80" mac="AA:BB:CC:00:00:09" iface="lan2" status="online" />\n</rsp>',
+        ),
+    )
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:09")
+
+
+async def test_diagnostics(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Les diagnostics masquent jeton, MAC, IP et numéro de série."""
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    diag = await async_get_config_entry_diagnostics(hass, config_entry)
+    text = str(diag)
+    for secret in ("0123456789abcdef", "SN0000000000", "203.0.113.7", "6C:38:A1", "aa:bb:cc"):
+        assert secret not in text
+    assert diag["hosts"]["online"] == 3

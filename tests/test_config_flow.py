@@ -1,0 +1,127 @@
+"""Tests du config flow (adresse + bouton WPS)."""
+
+from __future__ import annotations
+
+from unittest.mock import patch
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.sfr_box_plus.const import CONF_TOKEN, DOMAIN
+
+from .conftest import BOX_MAC, HOST, TOKEN, URL, mock_box
+
+WAIT = "custom_components.sfr_box_plus.config_flow.SfrBoxClient.wait_for_button"
+SETUP = "custom_components.sfr_box_plus.async_setup_entry"
+
+
+async def _start(hass: HomeAssistant) -> dict:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
+
+
+async def _pair(hass: HomeAssistant, flow_id: str) -> dict:
+    result = await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": "pair"})
+    if result["type"] is FlowResultType.SHOW_PROGRESS:
+        await hass.async_block_till_done()
+        result = await hass.config_entries.flow.async_configure(flow_id)
+    return result
+
+
+async def test_pair_with_button(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Adresse, appui sur le bouton, création de l'entrée avec le jeton."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "pair_menu"
+    with patch(WAIT, return_value=TOKEN), patch(SETUP, return_value=True):
+        result = await _pair(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "SFR Box (BOX8F-UBE-r0)"
+    assert result["data"] == {"host": HOST, CONF_TOKEN: TOKEN}
+    assert result["result"].unique_id == BOX_MAC
+
+
+async def test_skip_pairing(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Sans appairage : entrée créée sans jeton."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    with patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "skip"}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_TOKEN] is None
+
+
+async def test_button_timeout_then_retry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Bouton non pressé : menu d'échec, puis nouvel essai réussi."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    with patch(WAIT, side_effect=TimeoutError):
+        result = await _pair(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "pair_failed"
+    with patch(WAIT, return_value=TOKEN), patch(SETUP, return_value=True):
+        result = await _pair(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_TOKEN] == TOKEN
+
+
+async def test_cannot_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Box injoignable."""
+    aioclient_mock.get(URL, exc=TimeoutError())
+    result = await _start(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_already_configured(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Une même box ne peut être ajoutée qu'une fois."""
+    config_entry.add_to_hass(hass)
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reauth(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Réappairage : nouvel appui sur le bouton, jeton mis à jour."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, data={"host": HOST, CONF_TOKEN: None})
+    mock_box(aioclient_mock)
+    result = await config_entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+    with patch(WAIT, return_value="nouveau"), patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        if result["type"] is FlowResultType.SHOW_PROGRESS:
+            await hass.async_block_till_done()
+            result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_TOKEN] == "nouveau"
+
+
+async def test_options(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Option de suivi des nouveaux appareils."""
+    config_entry.add_to_hass(hass)
+    with patch(SETUP, return_value=True):
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"track_new_devices": False}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options == {"track_new_devices": False}

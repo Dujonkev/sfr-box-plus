@@ -1,1 +1,121 @@
-# sfr-box-plus
+<p align="center">
+  <img src="icon.png" alt="SFR Box Plus" width="128">
+</p>
+
+<h1 align="center">SFR Box Plus — intégration Home Assistant</h1>
+
+<p align="center">
+  <a href="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml/badge.svg" alt="Validate"></a>
+  <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-custom-41BDF5.svg" alt="HACS custom"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-blue.svg" alt="Home Assistant 2025.2+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT"></a>
+</p>
+
+*English summary at the [end of this page](#-english).*
+
+Intégration **locale** et non officielle pour les box SFR (testée sur la **SFR Box 8**,
+modèle `BOX8F-UBE-r0`). Elle va plus loin que l'intégration SFR Box d'origine :
+**suivi de présence des appareils connectés**, compteurs par type de connexion,
+et **appairage par simple appui sur le bouton WPS** de la box — sans mot de passe.
+
+## Fonctionnalités
+
+| | Sans appairage | Appairée (bouton WPS) |
+|---|:---:|:---:|
+| Connexion internet, IPv6, fibre (capteurs binaires) | ✅ | ✅ |
+| Adresse IP WAN, préfixe IPv6, « connectée depuis » | ✅ | ✅ |
+| Appareils connectés : total, Wi-Fi 2,4 GHz, Wi-Fi 5 GHz, Ethernet | ✅ | ✅ |
+| Suivi de présence (`device_tracker`) de chaque appareil | ✅ | ✅ |
+| Température, tension d'alimentation, dernier démarrage | ✅ | ✅ |
+| Bouton **Redémarrer la box** | — | ✅ |
+
+Tout passe par le réseau local (`local_polling`, toutes les 30 secondes) : aucune
+donnée ne sort de chez vous.
+
+## Installation
+
+### Via HACS (dépôt personnalisé)
+
+1. HACS → ⋮ → **Dépôts personnalisés** → `https://github.com/Dujonkev/sfr-box-plus`, catégorie **Intégration**.
+2. Installez **SFR Box Plus**, puis redémarrez Home Assistant.
+
+### Manuellement
+
+Copiez `custom_components/sfr_box_plus` dans le dossier `custom_components` de votre
+configuration, puis redémarrez Home Assistant.
+
+## Configuration
+
+**Paramètres → Appareils et services → Ajouter une intégration → SFR Box Plus**
+
+1. Indiquez l'adresse de la box (en général `192.168.1.1`).
+2. Choisissez **Appairer avec le bouton WPS**, puis **appuyez brièvement sur le bouton
+   WPS de la box** : Home Assistant attend l'appui pendant 2 minutes.
+   Vous pouvez aussi choisir **Continuer sans appairage** (tout sauf le redémarrage).
+
+Si l'appairage expire (par exemple après un redémarrage de la box), les capteurs
+continuent de fonctionner et Home Assistant vous propose de **réappairer** : il
+suffit d'appuyer à nouveau sur le bouton WPS.
+
+> Appuyer sur le bouton WPS ouvre aussi l'appairage Wi-Fi WPS de la box pendant
+> deux minutes, comme d'habitude : c'est sans conséquence.
+
+### Suivi des appareils
+
+Un traceur de présence est créé pour chaque appareil vu par la box. Comme pour les
+autres intégrations de routeurs, il n'est **activé d'office que si l'appareil est
+déjà connu de Home Assistant** (même adresse MAC, par exemple votre téléphone via
+l'application mobile). Les autres sont créés désactivés : activez ceux qui vous
+intéressent dans **Paramètres → Entités**.
+
+L'option **Suivre automatiquement les nouveaux appareils** (⚙️ Configurer) permet de
+ne plus créer de traceur pour les appareils qui apparaissent ensuite.
+
+## Bon à savoir
+
+- La box expose l'API REST historique des box SFR (`/api/1.0/`). Sur la Box 8,
+  certaines de ses méthodes renvoient des **valeurs factices** (liste Wi-Fi, canal,
+  téléphonie « adsl »…) : l'intégration ne les utilise pas et s'en tient aux données
+  vérifiées.
+- Seule la méthode d'authentification **par bouton** est acceptée par la Box 8 : la
+  connexion par mot de passe de l'API historique est refusée par la box.
+
+## Diagnostics
+
+**Paramètres → Appareils et services → SFR Box Plus → ⋮ → Télécharger les diagnostics** :
+le jeton, les adresses MAC et IP et le numéro de série sont masqués.
+
+## Développement
+
+```bash
+pip install -r requirements_test.txt
+pytest          # tests
+ruff check .    # linter, aussi lancé par la CI
+```
+
+Pour publier une version : mettre à jour `version` dans `manifest.json`, puis
+pousser un tag `vX.Y.Z` ; la release GitHub est créée automatiquement.
+
+## Avertissement
+
+Projet personnel, non affilié à SFR ni à Altice. « SFR » est une marque de son
+propriétaire ; l'icône de ce dépôt est un dessin original.
+
+## Licence
+
+MIT
+
+## 🇬🇧 English
+
+**SFR Box Plus** is an unofficial, fully local Home Assistant integration for SFR
+(France) internet boxes, tested on the SFR Box 8. Compared to the core SFR Box
+integration it adds **presence tracking for every connected device**, device counts
+per connection type (Wi-Fi 2.4 GHz / 5 GHz / Ethernet), WAN/IPv6/fiber status,
+temperature and uptime sensors, and a **reboot button**.
+
+Setup needs no password: enter the box address, then **press the WPS button on the
+box** to pair (or skip pairing and get everything except reboot). If pairing expires,
+Home Assistant asks you to press the button again; sensors keep working meanwhile.
+
+Install through HACS (custom repository `https://github.com/Dujonkev/sfr-box-plus`,
+category *Integration*). Requires Home Assistant 2025.2 or newer.

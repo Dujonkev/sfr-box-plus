@@ -1,0 +1,7 @@
+{
+  "name": "SFR Box Plus",
+  "content_in_root": false,
+  "render_readme": true,
+  "homeassistant": "2025.2.0",
+  "country": "FR"
+}

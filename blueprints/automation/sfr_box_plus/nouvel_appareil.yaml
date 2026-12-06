@@ -1,0 +1,56 @@
+blueprint:
+  name: SFR Box Plus – Alerte nouvel appareil
+  description: >-
+    Envoie une notification sur ton téléphone quand un appareil **jamais vu**
+    se connecte à ta box SFR (nom, adresse MAC, IP et type de connexion).
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/nouvel_appareil.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    event_entity:
+      name: Entité « Nouvel appareil »
+      description: L'entité événement créée par SFR Box Plus.
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: event
+    notify_device:
+      name: Téléphone à prévenir
+      description: Appareil de l'application mobile Home Assistant.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    title:
+      name: Titre de la notification
+      default: 📶 Nouvel appareil sur le Wi-Fi
+      selector:
+        text: {}
+
+triggers:
+  - trigger: state
+    entity_id: !input event_entity
+    not_from:
+      - unavailable
+      - unknown
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.state not in ['unknown', 'unavailable'] }}"
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: !input title
+    message: >-
+      {% set a = trigger.to_state.attributes %}
+      {% set types = {'wifi_2_4': 'Wi-Fi 2,4 GHz', 'wifi_5': 'Wi-Fi 5 GHz', 'ethernet': 'Ethernet'} %}
+      {{ a.name or 'Appareil sans nom' }} ({{ a.mac | upper }})
+      – {{ a.ip or 'IP inconnue' }}, {{ types.get(a.connection, 'connexion inconnue') }}
+
+mode: queued
+max: 10

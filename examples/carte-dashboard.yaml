@@ -1,0 +1,62 @@
+# Carte « SFR Box » prête à l'emploi (cartes natives de Home Assistant uniquement).
+# Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
+# Les entités ci-dessous portent les noms par défaut (appareil « SFR Box ») :
+# adapte-les si tu as renommé l'appareil.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Box SFR
+    icon: mdi:router-network
+    badges:
+      - type: entity
+        entity: binary_sensor.sfr_box_internet
+        show_state: true
+        color: green
+      - type: entity
+        entity: binary_sensor.sfr_box_fibre
+        show_state: true
+        color: green
+  - type: glance
+    show_name: true
+    show_state: true
+    entities:
+      - entity: sensor.sfr_box_appareils_connectes
+        name: Connectés
+      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+        name: 2,4 GHz
+      - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: 5 GHz
+      - entity: sensor.sfr_box_appareils_ethernet
+        name: Ethernet
+  - type: history-graph
+    title: Appareils connectés (24 h)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.sfr_box_appareils_connectes
+        name: Total
+      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+        name: 2,4 GHz
+      - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: 5 GHz
+  - type: entities
+    entities:
+      - entity: sensor.sfr_box_adresse_ip_wan
+        name: IP publique
+      - entity: sensor.sfr_box_connectee_a_internet_depuis
+        name: Connectée depuis
+        format: relative
+      - entity: event.sfr_box_nouvel_appareil
+        name: Dernier nouvel appareil
+      - entity: sensor.sfr_box_temperature
+        name: Température
+      - type: button
+        name: Redémarrer la box
+        icon: mdi:restart
+        action_name: REDÉMARRER
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sfr_box_redemarrer
+          confirmation:
+            text: Redémarrer la box SFR ? Internet sera coupé pendant 2 à 3 minutes.

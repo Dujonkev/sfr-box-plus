@@ -100,6 +100,90 @@ actions:
 
 Le même événement est aussi émis sur le bus sous le nom `sfr_box_plus_new_device`.
 
+## 🎨 Carte prête à l'emploi
+
+Uniquement des cartes natives de Home Assistant : rien à installer. Tableau de bord →
+✏️ **Modifier** → **+ Ajouter une carte** → **Manuel**, puis colle le YAML ci-dessous
+(aussi dans [`examples/carte-dashboard.yaml`](examples/carte-dashboard.yaml)).
+
+<details>
+<summary>Afficher le YAML de la carte</summary>
+
+```yaml
+# Carte « SFR Box » prête à l'emploi (cartes natives de Home Assistant uniquement).
+# Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
+# Les entités ci-dessous portent les noms par défaut (appareil « SFR Box ») :
+# adapte-les si tu as renommé l'appareil.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Box SFR
+    icon: mdi:router-network
+    badges:
+      - type: entity
+        entity: binary_sensor.sfr_box_internet
+        show_state: true
+        color: green
+      - type: entity
+        entity: binary_sensor.sfr_box_fibre
+        show_state: true
+        color: green
+  - type: glance
+    show_name: true
+    show_state: true
+    entities:
+      - entity: sensor.sfr_box_appareils_connectes
+        name: Connectés
+      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+        name: 2,4 GHz
+      - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: 5 GHz
+      - entity: sensor.sfr_box_appareils_ethernet
+        name: Ethernet
+  - type: history-graph
+    title: Appareils connectés (24 h)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.sfr_box_appareils_connectes
+        name: Total
+      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+        name: 2,4 GHz
+      - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: 5 GHz
+  - type: entities
+    entities:
+      - entity: sensor.sfr_box_adresse_ip_wan
+        name: IP publique
+      - entity: sensor.sfr_box_connectee_a_internet_depuis
+        name: Connectée depuis
+        format: relative
+      - entity: event.sfr_box_nouvel_appareil
+        name: Dernier nouvel appareil
+      - entity: sensor.sfr_box_temperature
+        name: Température
+      - type: button
+        name: Redémarrer la box
+        icon: mdi:restart
+        action_name: REDÉMARRER
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.sfr_box_redemarrer
+          confirmation:
+            text: Redémarrer la box SFR ? Internet sera coupé pendant 2 à 3 minutes.
+```
+
+</details>
+
+## 🤖 Blueprint : Alerte nouvel appareil
+
+[![Importer le blueprint dans Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fnouvel_appareil.yaml)
+
+Notification sur ton téléphone quand un appareil jamais vu se connecte à la box (nom, MAC, IP, Wi-Fi 2,4/5 GHz ou Ethernet). Clique sur le bouton, puis **Paramètres → Automatisations
+et scènes → Blueprints → Alerte nouvel appareil** pour créer l'automatisation.
+Fichier : [`blueprints/automation/sfr_box_plus/nouvel_appareil.yaml`](blueprints/automation/sfr_box_plus/nouvel_appareil.yaml).
+
 ## Bon à savoir
 
 - La box expose l'API REST historique des box SFR (`/api/1.0/`). Sur la Box 8,

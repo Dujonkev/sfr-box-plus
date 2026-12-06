@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "event": {
+      "new_device": {
+        "default": "mdi:devices"
+      }
+    },
+    "sensor": {
+      "connected_devices": {
+        "default": "mdi:lan-connect"
+      },
+      "wifi_2_4_devices": {
+        "default": "mdi:wifi"
+      },
+      "wifi_5_devices": {
+        "default": "mdi:wifi-star"
+      },
+      "ethernet_devices": {
+        "default": "mdi:ethernet"
+      },
+      "wan_ip": {
+        "default": "mdi:ip-network"
+      },
+      "wan_ipv6": {
+        "default": "mdi:ip-network-outline"
+      },
+      "net_infra": {
+        "default": "mdi:router-network"
+      }
+    }
+  }
+}

@@ -163,6 +163,39 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
             data={CONF_HOST: self._host, CONF_TOKEN: self._token},
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change l'adresse de la box (même box, MAC identique)."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._host = user_input[CONF_HOST].strip()
+            try:
+                system = await self._client().system_info()
+            except SfrBoxError:
+                errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Erreur inattendue en contactant la box SFR")
+                errors["base"] = "unknown"
+            else:
+                mac = system.get("mac_addr", "").lower()
+                if not mac:
+                    errors["base"] = "not_sfr_box"
+                else:
+                    await self.async_set_unique_id(mac)
+                    self._abort_if_unique_id_mismatch(reason="wrong_box")
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates={CONF_HOST: self._host}
+                    )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}
+            ),
+            errors=errors,
+        )
+
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:

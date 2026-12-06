@@ -27,6 +27,7 @@ et **appairage par simple appui sur le bouton WPS** de la box — sans mot de pa
 | Appareils connectés : total, Wi-Fi 2,4 GHz, Wi-Fi 5 GHz, Ethernet | ✅ | ✅ |
 | Suivi de présence (`device_tracker`) de chaque appareil | ✅ | ✅ |
 | Température, tension d'alimentation, dernier démarrage | ✅ | ✅ |
+| Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
 
 Tout passe par le réseau local (`local_polling`, toutes les 30 secondes) : aucune
@@ -71,6 +72,34 @@ leur traceur.
 L'option **Suivre tous les appareils** crée un traceur pour chaque équipement du
 réseau ; elle est déconseillée sur un grand réseau.
 
+### Changer l'adresse de la box
+
+Si la box change d'adresse IP : **⋮ → Reconfigurer** sur l'intégration. Home Assistant
+vérifie qu'il s'agit bien de la même box (adresse MAC) avant d'enregistrer.
+
+### Alerte « nouvel appareil »
+
+L'entité `event.sfr_box_nouvel_appareil` se déclenche quand un équipement **jamais
+vu auparavant** se connecte à la box (la liste des appareils connus est conservée
+entre les redémarrages ; au premier démarrage, tout ce qui est déjà connecté est
+considéré comme connu). Les attributs donnent `mac`, `name`, `ip` et `connection`.
+Exemple d'automatisation :
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.sfr_box_nouvel_appareil
+actions:
+  - action: notify.mobile_app_mon_telephone
+    data:
+      title: Nouvel appareil sur le Wi-Fi
+      message: >-
+        {{ trigger.to_state.attributes.name or 'Appareil inconnu' }}
+        ({{ trigger.to_state.attributes.mac }})
+```
+
+Le même événement est aussi émis sur le bus sous le nom `sfr_box_plus_new_device`.
+
 ## Bon à savoir
 
 - La box expose l'API REST historique des box SFR (`/api/1.0/`). Sur la Box 8,
@@ -111,7 +140,9 @@ MIT
 (France) internet boxes, tested on the SFR Box 8. Compared to the core SFR Box
 integration it adds **presence tracking for the connected devices you choose**, device counts
 per connection type (Wi-Fi 2.4 GHz / 5 GHz / Ethernet), WAN/IPv6/fiber status,
-temperature and uptime sensors, and a **reboot button**.
+temperature and uptime sensors, a **new device** event (fires when a never-seen
+device joins the network) and a **reboot button**. The box address can be changed
+later with *Reconfigure*.
 
 Setup needs no password: enter the box address, then **hold the WPS button on the
 box for 2–3 seconds** to pair (or skip pairing and get everything except reboot). If pairing expires,

@@ -13,3 +13,6 @@ DEFAULT_HOST = "192.168.1.1"
 UPDATE_INTERVAL = timedelta(seconds=30)
 # Temps laissé à l'utilisateur pour appuyer sur le bouton WPS.
 BUTTON_TIMEOUT = 120
+
+# Événement émis quand un appareil jamais vu se connecte à la box.
+EVENT_NEW_DEVICE = f"{DOMAIN}_new_device"

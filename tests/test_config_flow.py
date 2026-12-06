@@ -134,3 +134,32 @@ async def test_options(
         "tracked_devices": ["aa:bb:cc:00:00:04"],
         "track_new_devices": False,
     }
+
+
+async def test_reconfigure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Changement d'adresse de la même box."""
+    config_entry.add_to_hass(hass)
+    mock_box(aioclient_mock)
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    with patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": HOST}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+
+
+async def test_reconfigure_wrong_box(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Une autre box à cette adresse : refus."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="00:11:22:33:44:55", data={"host": HOST})
+    entry.add_to_hass(hass)
+    mock_box(aioclient_mock)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_box"

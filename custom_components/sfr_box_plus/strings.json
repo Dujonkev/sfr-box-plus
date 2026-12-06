@@ -30,6 +30,16 @@
       "reauth_confirm": {
         "title": "Pair the box again",
         "description": "Pairing with the box has expired (for example after the box restarted). Click Submit, then hold the box's WPS button for 2–3 seconds."
+      },
+      "reconfigure": {
+        "title": "Change the box address",
+        "description": "New address of your SFR box (the box itself must stay the same).",
+        "data": {
+          "host": "Box address"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the box on your local network."
+        }
       }
     },
     "progress": {
@@ -42,7 +52,9 @@
     },
     "abort": {
       "already_configured": "This box is already configured.",
-      "reauth_successful": "Box paired again."
+      "reauth_successful": "Box paired again.",
+      "wrong_box": "This address belongs to a different box.",
+      "reconfigure_successful": "Box address updated."
     }
   },
   "options": {
@@ -113,6 +125,18 @@
       },
       "net_infra": {
         "name": "Line type"
+      }
+    },
+    "event": {
+      "new_device": {
+        "name": "New device",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_device": "New device detected"
+            }
+          }
+        }
       }
     }
   },

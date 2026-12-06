@@ -30,6 +30,16 @@
       "reauth_confirm": {
         "title": "Réappairer la box",
         "description": "L'appairage avec la box a expiré (redémarrage de la box, par exemple). Cliquez sur Valider, puis maintenez le bouton WPS de la box enfoncé 2 à 3 secondes."
+      },
+      "reconfigure": {
+        "title": "Changer l'adresse de la box",
+        "description": "Nouvelle adresse de votre box SFR (il doit s'agir de la même box).",
+        "data": {
+          "host": "Adresse de la box"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom de la box sur votre réseau local."
+        }
       }
     },
     "progress": {
@@ -42,7 +52,9 @@
     },
     "abort": {
       "already_configured": "Cette box est déjà configurée.",
-      "reauth_successful": "Box réappairée."
+      "reauth_successful": "Box réappairée.",
+      "wrong_box": "Cette adresse correspond à une autre box.",
+      "reconfigure_successful": "Adresse de la box mise à jour."
     }
   },
   "options": {
@@ -113,6 +125,18 @@
       },
       "net_infra": {
         "name": "Type de ligne"
+      }
+    },
+    "event": {
+      "new_device": {
+        "name": "Nouvel appareil",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_device": "Nouvel appareil détecté"
+            }
+          }
+        }
       }
     }
   },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -180,3 +181,58 @@ async def test_diagnostics(
     for secret in ("0123456789abcdef", "SN0000000000", "203.0.113.7", "6C:38:A1", "aa:bb:cc"):
         assert secret not in text
     assert diag["hosts"]["online"] == 3
+
+
+async def test_token_lost_does_not_reload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Effacer un jeton expiré ne recharge pas l'intégration (seules les options le font)."""
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        hass.config_entries.async_update_entry(
+            config_entry, data={**config_entry.data, CONF_TOKEN: None}
+        )
+        await hass.async_block_till_done()
+        reload.assert_not_called()
+        hass.config_entries.async_update_entry(config_entry, options={"track_new_devices": True})
+        await hass.async_block_till_done()
+        reload.assert_called_once()
+
+
+
+async def test_new_device_event(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Un appareil jamais vu déclenche l'événement ; les appareils déjà là non."""
+    from homeassistant.core import Event
+
+    from custom_components.sfr_box_plus.const import EVENT_NEW_DEVICE
+
+    from .conftest import HOSTS
+
+    events: list[Event] = []
+    hass.bus.async_listen(EVENT_NEW_DEVICE, events.append)
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    assert events == []
+    event_entity = _entity(hass, "event", "new_device", config_entry)
+    assert hass.states.get(event_entity).state == "unknown"
+
+    aioclient_mock.clear_requests()
+    mock_box(
+        aioclient_mock,
+        hosts=HOSTS.replace(
+            "</rsp>",
+            '<host type="pc" name="Inconnu" ip="192.168.1.99" mac="AA:BB:CC:00:00:99" iface="wlan1" status="online" />\n</rsp>',
+        ),
+    )
+    for _ in range(2):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+        await hass.async_block_till_done()
+    assert len(events) == 1
+    assert events[0].data["mac"] == "aa:bb:cc:00:00:99"
+    assert events[0].data["connection"] == "wifi_5"
+    state = hass.states.get(event_entity)
+    assert state.attributes["event_type"] == "new_device"
+    assert state.attributes["name"] == "Inconnu"

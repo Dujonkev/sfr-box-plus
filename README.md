@@ -134,7 +134,7 @@ cards:
     entities:
       - entity: sensor.sfr_box_appareils_connectes
         name: Connectés
-      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+      - entity: sensor.sfr_box_appareils_wi_fi_24_ghz
         name: 2,4 GHz
       - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
         name: 5 GHz
@@ -146,7 +146,7 @@ cards:
     entities:
       - entity: sensor.sfr_box_appareils_connectes
         name: Total
-      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+      - entity: sensor.sfr_box_appareils_wi_fi_24_ghz
         name: 2,4 GHz
       - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
         name: 5 GHz

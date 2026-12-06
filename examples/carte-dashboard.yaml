@@ -1,7 +1,7 @@
 # Carte « SFR Box » prête à l'emploi (cartes natives de Home Assistant uniquement).
 # Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
 # Les entités ci-dessous portent les noms par défaut (appareil « SFR Box ») :
-# adapte-les si tu as renommé l'appareil.
+# adapte-les si tu as renommé l'appareil (ou si Home Assistant est en anglais : wi_fi_2_4_ghz…).
 type: vertical-stack
 cards:
   - type: heading
@@ -22,7 +22,7 @@ cards:
     entities:
       - entity: sensor.sfr_box_appareils_connectes
         name: Connectés
-      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+      - entity: sensor.sfr_box_appareils_wi_fi_24_ghz
         name: 2,4 GHz
       - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
         name: 5 GHz
@@ -34,7 +34,7 @@ cards:
     entities:
       - entity: sensor.sfr_box_appareils_connectes
         name: Total
-      - entity: sensor.sfr_box_appareils_wi_fi_2_4_ghz
+      - entity: sensor.sfr_box_appareils_wi_fi_24_ghz
         name: 2,4 GHz
       - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
         name: 5 GHz

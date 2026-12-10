@@ -248,6 +248,7 @@ async def test_wifi_switch(
     state = hass.states.get(wifi)
     assert state.state == "on"
     assert state.attributes["ssid"] == "SFR_ABCD"
+    assert state.attributes["friendly_name"].endswith("Wi-Fi")
     await hass.services.async_call("switch", "turn_off", {"entity_id": wifi}, blocking=True)
     posts = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
     assert posts[-1][1].query["method"] == "wlan.disable"

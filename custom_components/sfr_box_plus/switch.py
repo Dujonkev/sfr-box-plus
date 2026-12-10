@@ -17,7 +17,9 @@ from .entity import SfrBoxEntity
 
 PARALLEL_UPDATES = 1
 
-WIFI = SwitchEntityDescription(key="wifi", entity_category=EntityCategory.CONFIG)
+WIFI = SwitchEntityDescription(
+    key="wifi", translation_key="wifi", entity_category=EntityCategory.CONFIG
+)
 
 
 async def async_setup_entry(

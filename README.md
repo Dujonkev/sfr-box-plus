@@ -28,6 +28,7 @@ et **appairage par simple appui sur le bouton WPS** de la box — sans mot de pa
 | Suivi de présence (`device_tracker`) de chaque appareil | ✅ | ✅ |
 | Température, tension d'alimentation, dernier démarrage | ✅ | ✅ |
 | Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
+| **Historique des coupures** internet : nombre aujourd'hui / au total, dernière coupure et sa durée | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
 | Interrupteur **Wi-Fi** (activer / couper, avec SSID et canal) — si la box le permet | — | ✅ |
 
@@ -114,7 +115,7 @@ Uniquement des cartes natives de Home Assistant : rien à installer. Tableau de 
 # Carte « SFR Box » prête à l'emploi (cartes natives de Home Assistant uniquement).
 # Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
 # Les entités ci-dessous portent les noms par défaut (appareil « SFR Box ») :
-# adapte-les si tu as renommé l'appareil.
+# adapte-les si tu as renommé l'appareil (ou si Home Assistant est en anglais : wi_fi_2_4_ghz…).
 type: vertical-stack
 cards:
   - type: heading
@@ -141,6 +142,35 @@ cards:
         name: 5 GHz
       - entity: sensor.sfr_box_appareils_ethernet
         name: Ethernet
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.sfr_box_coupures_internet_aujourd_hui
+        name: Coupures aujourd'hui
+        color: red
+        vertical: true
+      - type: tile
+        entity: sensor.sfr_box_derniere_coupure_internet
+        name: Dernière coupure
+        color: orange
+        vertical: true
+        state_content:
+          - state
+      - type: tile
+        entity: sensor.sfr_box_duree_de_la_derniere_coupure
+        name: Durée
+        color: amber
+        vertical: true
+      - type: tile
+        entity: switch.sfr_box_wi_fi
+        name: Wi-Fi
+        color: blue
+        vertical: true
+        features_position: bottom
+        features:
+          - type: toggle
   - type: history-graph
     title: Appareils connectés (24 h)
     hours_to_show: 24
@@ -184,6 +214,12 @@ cards:
 Notification sur ton téléphone quand un appareil jamais vu se connecte à la box (nom, MAC, IP, Wi-Fi 2,4/5 GHz ou Ethernet). Clique sur le bouton, puis **Paramètres → Automatisations
 et scènes → Blueprints → Alerte nouvel appareil** pour créer l'automatisation.
 Fichier : [`blueprints/automation/sfr_box_plus/nouvel_appareil.yaml`](blueprints/automation/sfr_box_plus/nouvel_appareil.yaml).
+
+## 🚨 Blueprint : Alertes box (coupure, surchauffe)
+
+[![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Falerte_box.yaml)
+
+Notification quand internet est coupé, quand il revient (avec la durée), et quand la box chauffe trop.
 
 ## Bon à savoir
 

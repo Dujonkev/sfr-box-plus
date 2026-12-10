@@ -12,7 +12,12 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfElectricPotential, UnitOfTemperature
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfElectricPotential,
+    UnitOfTemperature,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -134,6 +139,47 @@ SENSORS: tuple[SfrSensorDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class SfrOutageDescription(SensorEntityDescription):
+    """Capteur de l'historique des coupures."""
+
+    value_fn: Callable[[dict], int | float | datetime | None]
+
+
+def _ts(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
+
+
+OUTAGE_SENSORS: tuple[SfrOutageDescription, ...] = (
+    SfrOutageDescription(
+        key="outages_today",
+        translation_key="outages_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda s: s["today"],
+    ),
+    SfrOutageDescription(
+        key="outages_total",
+        translation_key="outages_total",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=lambda s: s["total"],
+    ),
+    SfrOutageDescription(
+        key="last_outage",
+        translation_key="last_outage",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda s: _ts(s["last_start"]),
+    ),
+    SfrOutageDescription(
+        key="last_outage_duration",
+        translation_key="last_outage_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        value_fn=lambda s: s["last_duration"],
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SfrBoxConfigEntry,
@@ -142,9 +188,14 @@ async def async_setup_entry(
     """Crée les capteurs."""
     coordinator = entry.runtime_data
     async_add_entities(
-        SfrSensor(coordinator, description)
-        for description in SENSORS
-        if description.exists_fn(coordinator.data)
+        [
+            *(
+                SfrSensor(coordinator, description)
+                for description in SENSORS
+                if description.exists_fn(coordinator.data)
+            ),
+            *(SfrOutageSensor(coordinator, description) for description in OUTAGE_SENSORS),
+        ]
     )
 
 
@@ -167,3 +218,21 @@ class SfrSensor(SfrBoxEntity, SensorEntity):
         if self._since is None or abs((since - self._since).total_seconds()) > 60:
             self._since = since
         return self._since
+
+
+class SfrOutageSensor(SfrBoxEntity, SensorEntity):
+    """Historique des coupures internet."""
+
+    entity_description: SfrOutageDescription
+
+    @property
+    def native_value(self) -> int | float | datetime | None:
+        stats = self.coordinator.outages
+        return self.entity_description.value_fn(stats) if stats else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None] | None:
+        if self.entity_description.key != "last_outage":
+            return None
+        stats = self.coordinator.outages or {}
+        return {"en_cours_depuis": stats.get("ongoing_since")}

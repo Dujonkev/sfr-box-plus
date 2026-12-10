@@ -26,6 +26,18 @@
       },
       "net_infra": {
         "default": "mdi:router-network"
+      },
+      "outages_today": {
+        "default": "mdi:web-off"
+      },
+      "outages_total": {
+        "default": "mdi:counter"
+      },
+      "last_outage": {
+        "default": "mdi:web-clock"
+      },
+      "last_outage_duration": {
+        "default": "mdi:timer-alert-outline"
       }
     },
     "switch": {

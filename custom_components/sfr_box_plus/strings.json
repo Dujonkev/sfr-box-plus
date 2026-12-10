@@ -125,6 +125,18 @@
       },
       "net_infra": {
         "name": "Line type"
+      },
+      "outages_today": {
+        "name": "Internet outages today"
+      },
+      "outages_total": {
+        "name": "Internet outages (total)"
+      },
+      "last_outage": {
+        "name": "Last internet outage"
+      },
+      "last_outage_duration": {
+        "name": "Last outage duration"
       }
     },
     "event": {

@@ -45,6 +45,7 @@ def mock_box(
     *,
     token_valid: bool = True,
     hosts: str = HOSTS,
+    wan: str | None = None,
 ) -> None:
     """Simule la box : routes selon le paramètre ``method``."""
 
@@ -56,7 +57,7 @@ def mock_box(
         api_method = url.query.get("method")
         body = {
             "system.getInfo": SYSTEM,
-            "wan.getInfo": WAN,
+            "wan.getInfo": wan or WAN,
             "ftth.getInfo": FTTH,
             "lan.getHostsList": hosts,
             "auth.getToken": GET_TOKEN,

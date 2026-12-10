@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -13,8 +14,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .api import BoxData, Host, SfrBoxClient, SfrBoxError
+from .api import BoxData, Host, SfrBoxClient, SfrBoxError, as_int
 from .const import CONF_TOKEN, DOMAIN, EVENT_NEW_DEVICE, MANUFACTURER, UPDATE_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +48,12 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
         self._known: set[str] | None = None
         # Appareils apparus lors de la dernière mise à jour.
         self.new_hosts: list[Host] = []
+        # Historique des coupures internet (conservé entre les redémarrages).
+        self._outage_store: Store[dict[str, Any]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.outages"
+        )
+        self.outages: dict[str, Any] | None = None
+        self._last_wan_uptime: int | None = None
 
     @property
     def issue_id(self) -> str:
@@ -78,7 +86,58 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
         elif data.authenticated:
             ir.async_delete_issue(self.hass, DOMAIN, self.issue_id)
         await self._async_detect_new_hosts(data)
+        await self._async_track_outages(data)
         return data
+
+    async def _async_track_outages(self, data: BoxData) -> None:
+        """Compte les coupures internet : lien WAN tombé, ou box redémarrée."""
+        if self.outages is None:
+            self.outages = await self._outage_store.async_load() or {
+                "total": 0,
+                "day": None,
+                "today": 0,
+                "last_start": None,
+                "last_duration": None,
+                "ongoing_since": None,
+            }
+        stats = self.outages
+        now = dt_util.utcnow()
+        today = dt_util.now().date().isoformat()
+        if stats["day"] != today:
+            stats["day"] = today
+            stats["today"] = 0
+        changed = False
+
+        def _start(when: datetime) -> None:
+            stats["total"] += 1
+            stats["today"] += 1
+            stats["last_start"] = when.isoformat()
+            stats["last_duration"] = None
+
+        up = data.wan.get("status") == "up"
+        uptime = as_int(data.wan.get("uptime"))
+        if not up and stats["ongoing_since"] is None:
+            stats["ongoing_since"] = now.isoformat()
+            _start(now)
+            changed = True
+        elif up and stats["ongoing_since"] is not None:
+            started = dt_util.parse_datetime(stats["ongoing_since"])
+            stats["last_duration"] = round((now - started).total_seconds()) if started else None
+            stats["ongoing_since"] = None
+            changed = True
+        elif (
+            up
+            and uptime is not None
+            and self._last_wan_uptime is not None
+            and uptime + 60 < self._last_wan_uptime
+        ):
+            # La connexion a redémarré entre deux relevés (box redémarrée…).
+            _start(now - timedelta(seconds=uptime))
+            changed = True
+        if uptime is not None:
+            self._last_wan_uptime = uptime
+        if changed:
+            self._outage_store.async_delay_save(lambda: dict(self.outages or {}), 5)
 
     async def _async_detect_new_hosts(self, data: BoxData) -> None:
         """Repère les appareils jamais vus et émet un événement pour chacun."""

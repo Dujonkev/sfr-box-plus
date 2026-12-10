@@ -28,6 +28,35 @@ cards:
         name: 5 GHz
       - entity: sensor.sfr_box_appareils_ethernet
         name: Ethernet
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.sfr_box_coupures_internet_aujourd_hui
+        name: Coupures aujourd'hui
+        color: red
+        vertical: true
+      - type: tile
+        entity: sensor.sfr_box_derniere_coupure_internet
+        name: Dernière coupure
+        color: orange
+        vertical: true
+        state_content:
+          - state
+      - type: tile
+        entity: sensor.sfr_box_duree_de_la_derniere_coupure
+        name: Durée
+        color: amber
+        vertical: true
+      - type: tile
+        entity: switch.sfr_box_wi_fi
+        name: Wi-Fi
+        color: blue
+        vertical: true
+        features_position: bottom
+        features:
+          - type: toggle
   - type: history-graph
     title: Appareils connectés (24 h)
     hours_to_show: 24

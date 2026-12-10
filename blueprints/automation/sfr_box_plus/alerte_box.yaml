@@ -1,0 +1,100 @@
+blueprint:
+  name: SFR Box Plus – Alertes box (coupure internet, surchauffe)
+  description: >-
+    Te prévient quand internet est coupé depuis un moment, quand il revient
+    (avec la durée de la coupure) et quand la box chauffe trop.
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/alerte_box.yaml
+  homeassistant:
+    min_version: 2024.12.0
+  input:
+    internet:
+      name: Capteur « Connexion internet »
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: binary_sensor
+    temperature:
+      name: Capteur « Température » de la box
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: sensor
+              device_class: temperature
+    max_temperature:
+      name: Surchauffe au-dessus de
+      default: 75
+      selector:
+        number:
+          min: 40
+          max: 100
+          unit_of_measurement: °C
+    delay:
+      name: Coupure signalée après
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 30
+          unit_of_measurement: min
+    notify:
+      name: Action de notification
+      description: Par exemple notify.mobile_app_galaxy_s24kevin
+      selector:
+        text:
+
+variables:
+  notify: !input notify
+  max_temperature: !input max_temperature
+
+triggers:
+  - trigger: state
+    entity_id: !input internet
+    to: "off"
+    for:
+      minutes: !input delay
+    id: coupure
+  - trigger: state
+    entity_id: !input internet
+    from: "off"
+    to: "on"
+    id: retour
+  - trigger: numeric_state
+    entity_id: !input temperature
+    above: !input max_temperature
+    for:
+      minutes: 10
+    id: chaud
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: coupure
+        sequence:
+          - action: "{{ notify }}"
+            data:
+              title: "🌐 Internet coupé"
+              message: La box SFR n'a plus internet depuis {{ trigger.for.total_seconds() // 60 | int }} min.
+      - conditions:
+          - condition: trigger
+            id: retour
+        sequence:
+          - action: "{{ notify }}"
+            data:
+              title: "✅ Internet revenu"
+              message: >-
+                Coupure de {{ ((as_timestamp(now()) - as_timestamp(trigger.from_state.last_changed)) / 60) | round(0) | int }} min.
+      - conditions:
+          - condition: trigger
+            id: chaud
+        sequence:
+          - action: "{{ notify }}"
+            data:
+              title: "🔥 Box SFR trop chaude"
+              message: "{{ trigger.to_state.state }} °C depuis 10 min : vérifie qu'elle est bien aérée."
+
+mode: queued

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import pytest
 from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -253,3 +254,35 @@ async def test_wifi_switch(
     posts = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
     assert posts[-1][1].query["method"] == "wlan.disable"
     assert posts[-1][1].query["token"]
+
+
+async def test_outage_history(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, freezer
+) -> None:
+    """Une coupure du lien WAN est comptée, datée et mesurée."""
+    from .conftest import WAN
+
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    today = _entity(hass, "sensor", "outages_today", config_entry)
+    assert hass.states.get(today).state == "0"
+
+    coordinator = config_entry.runtime_data
+    aioclient_mock.clear_requests()
+    mock_box(aioclient_mock, wan=WAN.replace('status="up"', 'status="down"', 1))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(today).state == "1"
+    assert hass.states.get(_entity(hass, "sensor", "last_outage", config_entry)).state not in (
+        "unknown",
+        "unavailable",
+    )
+
+    freezer.tick(timedelta(minutes=4))
+    aioclient_mock.clear_requests()
+    mock_box(aioclient_mock)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    duration = hass.states.get(_entity(hass, "sensor", "last_outage_duration", config_entry))
+    assert float(duration.state) == pytest.approx(4, abs=0.2)
+    assert hass.states.get(_entity(hass, "sensor", "outages_total", config_entry)).state == "1"

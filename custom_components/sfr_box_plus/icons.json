@@ -27,6 +27,14 @@
       "net_infra": {
         "default": "mdi:router-network"
       }
+    },
+    "switch": {
+      "wifi": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-off"
+        }
+      }
     }
   }
 }

@@ -236,3 +236,19 @@ async def test_new_device_event(
     state = hass.states.get(event_entity)
     assert state.attributes["event_type"] == "new_device"
     assert state.attributes["name"] == "Inconnu"
+
+
+async def test_wifi_switch(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """L'interrupteur Wi-Fi suit la box et envoie wlan.disable / wlan.enable."""
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    wifi = _entity(hass, "switch", "wifi", config_entry)
+    state = hass.states.get(wifi)
+    assert state.state == "on"
+    assert state.attributes["ssid"] == "SFR_ABCD"
+    await hass.services.async_call("switch", "turn_off", {"entity_id": wifi}, blocking=True)
+    posts = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
+    assert posts[-1][1].query["method"] == "wlan.disable"
+    assert posts[-1][1].query["token"]

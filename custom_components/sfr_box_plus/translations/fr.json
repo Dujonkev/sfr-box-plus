@@ -138,6 +138,11 @@
           }
         }
       }
+    },
+    "switch": {
+      "wifi": {
+        "name": "Wi-Fi"
+      }
     }
   },
   "exceptions": {
@@ -146,6 +151,9 @@
     },
     "reboot_failed": {
       "message": "Le redémarrage de la box a échoué : {error}"
+    },
+    "wifi_failed": {
+      "message": "Impossible de changer le Wi-Fi de la box : {error}"
     }
   },
   "issues": {

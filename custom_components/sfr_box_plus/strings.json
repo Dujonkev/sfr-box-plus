@@ -138,6 +138,11 @@
           }
         }
       }
+    },
+    "switch": {
+      "wifi": {
+        "name": "Wi-Fi"
+      }
     }
   },
   "exceptions": {
@@ -146,6 +151,9 @@
     },
     "reboot_failed": {
       "message": "Rebooting the box failed: {error}"
+    },
+    "wifi_failed": {
+      "message": "Could not change the box Wi-Fi: {error}"
     }
   },
   "issues": {

@@ -29,6 +29,7 @@ et **appairage par simple appui sur le bouton WPS** de la box — sans mot de pa
 | Température, tension d'alimentation, dernier démarrage | ✅ | ✅ |
 | Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
+| Interrupteur **Wi-Fi** (activer / couper, avec SSID et canal) — si la box le permet | — | ✅ |
 
 Tout passe par le réseau local (`local_polling`, toutes les 30 secondes) : aucune
 donnée ne sort de chez vous.

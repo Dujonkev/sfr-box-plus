@@ -17,6 +17,7 @@ PLATFORMS = [
     Platform.DEVICE_TRACKER,
     Platform.EVENT,
     Platform.SENSOR,
+    Platform.SWITCH,
 ]
 
 type SfrBoxConfigEntry = ConfigEntry[SfrBoxCoordinator]

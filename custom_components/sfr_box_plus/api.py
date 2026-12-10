@@ -83,6 +83,7 @@ class BoxData:
     wan: dict[str, str] = field(default_factory=dict)
     ftth: dict[str, str] = field(default_factory=dict)
     hosts: dict[str, Host] = field(default_factory=dict)
+    wlan: dict[str, str] = field(default_factory=dict)
     authenticated: bool = False
 
 
@@ -193,6 +194,31 @@ class SfrBoxClient:
             )
         return hosts
 
+    async def wlan_info(self) -> dict[str, str]:
+        """État du Wi-Fi (``active`` = on/off, canal, SSID) ; vide si non géré.
+
+        Selon le modèle de box, la méthode est publique ou demande le jeton.
+        """
+        try:
+            root = await self._call("wlan.getInfo")
+        except SfrBoxAuthError:
+            if not self.token:
+                return {}
+            try:
+                root = await self._private("wlan.getInfo")
+            except SfrBoxError:
+                return {}
+        except SfrBoxApiError:
+            return {}
+        node = root.find("wlan")
+        if node is None:
+            return {}
+        info = dict(node.attrib)
+        ssid_node = node.find("wl0")
+        if ssid_node is not None and ssid_node.get("ssid"):
+            info["ssid"] = ssid_node.get("ssid", "")
+        return info
+
     # --- Authentification par bouton --------------------------------------
 
     async def request_token(self) -> tuple[str, str]:
@@ -232,6 +258,10 @@ class SfrBoxClient:
         """Redémarre la box."""
         await self._private("system.reboot", post=True)
 
+    async def set_wifi(self, enabled: bool) -> None:
+        """Active ou coupe le Wi-Fi de la box."""
+        await self._private("wlan.enable" if enabled else "wlan.disable", post=True)
+
     async def fetch(self) -> BoxData:
         """Récupère toutes les données publiques, plus l'état du jeton."""
         data = BoxData(
@@ -248,6 +278,7 @@ class SfrBoxClient:
                 self.token = None
             else:
                 data.authenticated = True
+        data.wlan = await self.wlan_info()
         return data
 
 

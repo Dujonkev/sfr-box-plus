@@ -37,6 +37,7 @@ BUTTON_NOT_PUSHED = '<?xml version="1.0" ?>\n<rsp stat="fail" version="1.0">\n<e
 GET_TOKEN = XML.format(f'<auth token="{TOKEN}" method="button" />')
 CHECK_TOKEN_OK = XML.format(f'<auth token="{TOKEN}" />')
 OK = XML.format("")
+WLAN = XML.format('<wlan active="on" channel="6" mode="11ax"><wl0 ssid="SFR_ABCD" enc="WPA2-PSK" /></wlan>')
 
 
 def mock_box(
@@ -62,6 +63,9 @@ def mock_box(
             "auth.checkToken": CHECK_TOKEN_OK,
             "voip.getInfo": VOIP if token_valid and url.query.get("token") else AUTH_NEEDED,
             "system.reboot": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
+            "wlan.getInfo": WLAN,
+            "wlan.enable": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
+            "wlan.disable": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
         }.get(api_method, AUTH_NEEDED)
         return AiohttpClientMockResponse(method, url, text=body)
 

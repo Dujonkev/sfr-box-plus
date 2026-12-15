@@ -18,6 +18,9 @@ modèle `BOX8F-UBE-r0`). Elle va plus loin que l'intégration SFR Box d'origine 
 **suivi de présence des appareils connectés**, compteurs par type de connexion,
 et **appairage par simple appui sur le bouton WPS** de la box — sans mot de passe.
 
+
+<p align="center"><img src="docs/apercu.png" alt="Aperçu" width="900"></p>
+
 ## Fonctionnalités
 
 | | Sans appairage | Appairée (bouton WPS) |

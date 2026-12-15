@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml/badge.svg" alt="Validate"></a>
-  <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-custom-41BDF5.svg" alt="HACS custom"></a>
+  <img src="https://img.shields.io/badge/Marketplace-ajout%20par%20lien-41BDF5.svg" alt="Marketplace : ajout par lien">
   <img src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-blue.svg" alt="Home Assistant 2025.2+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT"></a>
 </p>
@@ -40,9 +40,9 @@ donnée ne sort de chez vous.
 
 ## Installation
 
-### Via HACS (dépôt personnalisé)
+### Via le Marketplace
 
-1. HACS → ⋮ → **Dépôts personnalisés** → `https://github.com/Dujonkev/sfr-box-plus`, catégorie **Intégration**.
+1. **Paramètres → Marketplace → Ajouter grâce à un lien** → collez `https://github.com/Dujonkev/sfr-box-plus` → **Ajouter**.
 2. Installez **SFR Box Plus**, puis redémarrez Home Assistant.
 
 ### Manuellement
@@ -272,5 +272,4 @@ Setup needs no password: enter the box address, then **hold the WPS button on th
 box for 2–3 seconds** to pair (or skip pairing and get everything except reboot). If pairing expires,
 Home Assistant asks you to press the button again; sensors keep working meanwhile.
 
-Install through HACS (custom repository `https://github.com/Dujonkev/sfr-box-plus`,
-category *Integration*). Requires Home Assistant 2025.2 or newer.
+Install it from the Home Assistant Marketplace (**Settings → Marketplace**, add the GitHub link `https://github.com/Dujonkev/sfr-box-plus`). Requires Home Assistant 2025.2 or newer.

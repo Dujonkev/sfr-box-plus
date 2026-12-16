@@ -1,0 +1,77 @@
+blueprint:
+  name: SFR Box Plus – Appareil parti / revenu sur le réseau
+  description: >-
+    Prévient quand un appareil suivi quitte le réseau de la box ou y revient :
+    PC qui s'éteint, imprimante hors ligne, téléphone d'un proche qui arrive…
+    Un délai évite les alertes quand un appareil se reconnecte juste après.
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/presence_appareil.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    tracker:
+      name: Appareil suivi
+      description: Traceur créé par SFR Box Plus (à cocher dans ⚙️ Configurer → Appareils à suivre).
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: device_tracker
+    delay:
+      name: Confirmer après
+      default:
+        minutes: 5
+      selector:
+        duration: {}
+    notify_left:
+      name: Prévenir quand il part
+      default: true
+      selector:
+        boolean: {}
+    notify_back:
+      name: Prévenir quand il revient
+      default: true
+      selector:
+        boolean: {}
+    notify_device:
+      name: Téléphone à prévenir
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+variables:
+  notify_left: !input notify_left
+  notify_back: !input notify_back
+
+triggers:
+  - trigger: state
+    entity_id: !input tracker
+    from: home
+    to: not_home
+    for: !input delay
+    id: left
+  - trigger: state
+    entity_id: !input tracker
+    from: not_home
+    to: home
+    for: !input delay
+    id: back
+
+conditions:
+  - condition: template
+    value_template: "{{ (trigger.id == 'left' and notify_left) or (trigger.id == 'back' and notify_back) }}"
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: >-
+      {{ '📴 ' ~ trigger.to_state.name ~ ' a quitté le réseau' if trigger.id == 'left'
+         else '📶 ' ~ trigger.to_state.name ~ ' est de retour' }}
+    message: >-
+      {{ 'Plus vu par la box depuis ' if trigger.id == 'left' else 'Reconnecté à la box à ' }}{{ now().strftime('%H:%M') }}.
+
+mode: queued
+max: 5

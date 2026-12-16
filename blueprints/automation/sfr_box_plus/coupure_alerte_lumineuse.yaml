@@ -1,0 +1,93 @@
+blueprint:
+  name: SFR Box Plus – Alerte lumineuse quand internet est coupé
+  description: >-
+    Les lumières clignotent quand internet est coupé, pour que tu le saches même
+    sans téléphone (qui n'a peut-être plus de réseau). Un second flash, d'une
+    autre couleur, au retour d'internet. Nécessite l'intégration Light Sync Plus.
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/coupure_alerte_lumineuse.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    internet:
+      name: Capteur « Internet »
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: binary_sensor
+              device_class: connectivity
+    outage_for:
+      name: Confirmer la coupure après
+      default:
+        minutes: 2
+      selector:
+        duration: {}
+    lights:
+      name: Lumières (vide = toutes les lumières de Light Sync Plus)
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: light
+    color_down:
+      name: Couleur « coupure »
+      default: [255, 120, 0]
+      selector:
+        color_rgb: {}
+    color_up:
+      name: Couleur « retour »
+      default: [0, 200, 80]
+      selector:
+        color_rgb: {}
+    after:
+      name: Pas d'alerte avant
+      default: "08:00:00"
+      selector:
+        time: {}
+    before:
+      name: Pas d'alerte après
+      default: "23:00:00"
+      selector:
+        time: {}
+
+triggers:
+  - trigger: state
+    entity_id: !input internet
+    from: "on"
+    to: "off"
+    for: !input outage_for
+    id: down
+  - trigger: state
+    entity_id: !input internet
+    from: "off"
+    to: "on"
+    id: up
+
+conditions:
+  - condition: time
+    after: !input after
+    before: !input before
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: down
+        sequence:
+          - action: light_sync_plus.alerte_lumineuse
+            data:
+              couleur: !input color_down
+              clignotements: 4
+              lumieres: !input lights
+    default:
+      - action: light_sync_plus.alerte_lumineuse
+        data:
+          couleur: !input color_up
+          clignotements: 2
+          lumieres: !input lights
+
+mode: queued
+max: 3

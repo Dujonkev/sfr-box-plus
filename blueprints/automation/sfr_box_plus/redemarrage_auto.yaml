@@ -1,0 +1,86 @@
+blueprint:
+  name: SFR Box Plus – Redémarrer la box si internet est coupé
+  description: >-
+    Redémarre automatiquement la box quand internet est coupé depuis un certain
+    temps, au plus une fois par période choisie pour éviter une boucle de
+    redémarrages. Nécessite une box appairée (bouton WPS). Tu es prévenu au
+    retour d'internet.
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/redemarrage_auto.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    internet:
+      name: Capteur « Internet »
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: binary_sensor
+              device_class: connectivity
+    reboot_button:
+      name: Bouton « Redémarrer la box »
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: button
+    outage_for:
+      name: Redémarrer après une coupure de
+      default:
+        minutes: 10
+      selector:
+        duration: {}
+    min_hours_between:
+      name: Pas plus d'un redémarrage toutes les
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 24
+          unit_of_measurement: h
+    notify_device:
+      name: Téléphone à prévenir au retour d'internet
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+variables:
+  min_hours_between: !input min_hours_between
+
+triggers:
+  - trigger: state
+    entity_id: !input internet
+    to: "off"
+    for: !input outage_for
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set last = state_attr(this.entity_id, 'last_triggered') %}
+      {{ last is none or now() - last > timedelta(hours=min_hours_between | float) }}
+
+actions:
+  - variables:
+      pressed_at: "{{ now().strftime('%H:%M') }}"
+  - action: button.press
+    target:
+      entity_id: !input reboot_button
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: !input internet
+        to: "on"
+    timeout:
+      minutes: 30
+    continue_on_timeout: true
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: >-
+      {{ '🔄 Box redémarrée, internet est revenu' if wait.trigger else '⚠️ Box redémarrée, internet toujours coupé' }}
+    message: >-
+      Coupure détectée : la box a été redémarrée automatiquement à {{ pressed_at }}.
+
+mode: single

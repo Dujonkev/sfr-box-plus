@@ -221,12 +221,17 @@ cards:
 
 </details>
 
+**Autre carte : coupures internet.** État de la connexion, coupures du jour, dernière coupure et sa durée, coupures par jour sur 30 jours et historique de la semaine. YAML : [`examples/carte-coupures.yaml`](examples/carte-coupures.yaml).
+
 ## 🤖 Blueprints
 
 | Blueprint | Rôle | Importer |
 |---|---|---|
 | 🆕 **Alerte nouvel appareil** | Notification quand un appareil jamais vu se connecte (nom, MAC, IP, Wi-Fi 2,4/5 GHz ou Ethernet) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fnouvel_appareil.yaml) |
 | 🚨 **Alertes box** | Notification quand internet est coupé, quand il revient (avec la durée) et quand la box chauffe trop | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Falerte_box.yaml) |
+| 📶 **Appareil parti / revenu** | Notification quand un appareil suivi quitte le réseau ou y revient (PC éteint, imprimante hors ligne, proche qui arrive) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fpresence_appareil.yaml) |
+| 🔄 **Redémarrage auto si internet est coupé** | Redémarre la box après X minutes de coupure, au plus une fois par période choisie, et prévient au retour d'internet (box appairée) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fredemarrage_auto.yaml) |
+| 💡 **Alerte lumineuse quand internet est coupé** | Les lumières clignotent à la coupure et au retour d'internet, utile quand le téléphone n'a plus de réseau (nécessite [Light Sync Plus](https://github.com/Dujonkev/light-sync-plus)) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fcoupure_alerte_lumineuse.yaml) |
 
 Après l'import : **Paramètres → Automatisations et scènes → Blueprints**, puis crée l'automatisation. Fichiers : [`blueprints/automation/sfr_box_plus/`](blueprints/automation/sfr_box_plus/).
 

@@ -1,0 +1,40 @@
+# Carte « SFR Box Plus – Coupures internet » (cartes natives de Home Assistant uniquement).
+# Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
+# Les entités portent les noms par défaut (appareil « SFR Box ») : adapte-les si tu l'as renommé.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: 🌐 Coupures internet
+    heading_style: title
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: binary_sensor.sfr_box_internet
+        name: Internet
+      - type: tile
+        entity: sensor.sfr_box_coupures_internet_aujourd_hui
+        name: Coupures aujourd'hui
+        color: orange
+      - type: tile
+        entity: sensor.sfr_box_derniere_coupure_internet
+        name: Dernière coupure
+      - type: tile
+        entity: sensor.sfr_box_duree_de_la_derniere_coupure
+        name: Durée
+  - type: statistics-graph
+    title: Coupures par jour (30 jours)
+    entities:
+      - entity: sensor.sfr_box_coupures_internet_aujourd_hui
+        name: Coupures
+    days_to_show: 30
+    period: day
+    stat_types: [max]
+    chart_type: bar
+  - type: history-graph
+    title: Connexion (7 jours)
+    hours_to_show: 168
+    entities:
+      - entity: binary_sensor.sfr_box_internet
+        name: Internet

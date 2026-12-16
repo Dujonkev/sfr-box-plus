@@ -1,27 +1,49 @@
+<p align="center"><img src="icon.png" alt="SFR Box Plus" width="128"></p>
+
+<h1 align="center">📡 SFR Box Plus</h1>
+
 <p align="center">
-  <img src="icon.png" alt="SFR Box Plus" width="128">
+  <b>Ta box SFR dans Home Assistant, 100 % en local.</b><br>
+  Appareils connectés, présence, coupures internet, température, Wi-Fi et redémarrage, appairage par simple appui sur le bouton WPS.
 </p>
 
-<h1 align="center">SFR Box Plus — intégration Home Assistant</h1>
-
 <p align="center">
-  <a href="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml/badge.svg" alt="Validate"></a>
+  <a href="https://github.com/Dujonkev/sfr-box-plus/releases/latest"><img src="https://img.shields.io/github/v/release/Dujonkev/sfr-box-plus?label=version" alt="Dernière version"></a>
   <img src="https://img.shields.io/badge/Marketplace-ajout%20par%20lien-41BDF5.svg" alt="Marketplace : ajout par lien">
   <img src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-blue.svg" alt="Home Assistant 2025.2+">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT"></a>
+  <a href="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml/badge.svg" alt="Validation"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Dujonkev/sfr-box-plus" alt="Licence MIT"></a>
 </p>
+
+Intégration **locale** et non officielle pour les box SFR (testée sur la **SFR Box 8**, modèle `BOX8F-UBE-r0`). Elle va plus loin que l'intégration SFR Box d'origine : **suivi de présence des appareils connectés**, compteurs par type de connexion, **historique des coupures** et **appairage par le bouton WPS**, sans mot de passe.
 
 *English summary at the [end of this page](#-english).*
 
-Intégration **locale** et non officielle pour les box SFR (testée sur la **SFR Box 8**,
-modèle `BOX8F-UBE-r0`). Elle va plus loin que l'intégration SFR Box d'origine :
-**suivi de présence des appareils connectés**, compteurs par type de connexion,
-et **appairage par simple appui sur le bouton WPS** de la box — sans mot de passe.
-
-
 <p align="center"><img src="docs/apercu.png" alt="Aperçu" width="900"></p>
 
-## Fonctionnalités
+## Sommaire
+
+- [Démarrage rapide](#-démarrage-rapide)
+- [Fonctionnalités](#-fonctionnalités)
+- [Configuration](#️-configuration)
+- [Carte prête à l'emploi](#-carte-prête-à-lemploi)
+- [Blueprints](#-blueprints)
+- [Bon à savoir et dépannage](#-bon-à-savoir-et-dépannage)
+- [Développement](#-développement)
+- [Avertissement et licence](#-avertissement-et-licence)
+
+## 🚀 Démarrage rapide
+
+1. **Installer** depuis le Marketplace : **Paramètres → Marketplace → Ajouter grâce à un lien** → colle `https://github.com/Dujonkev/sfr-box-plus` → **Ajouter**, installe **SFR Box Plus**, puis redémarre Home Assistant.
+2. **Ajouter l'intégration**, indiquer l'adresse de la box (en général `192.168.1.1`) puis maintenir le **bouton WPS** de la box 2 à 3 secondes :
+
+   [![Ajouter l'intégration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sfr_box_plus)
+
+3. Choisir les **appareils à suivre** dans **⚙️ Configurer**, puis coller la [carte prête à l'emploi](#-carte-prête-à-lemploi).
+
+Prérequis : Home Assistant **2025.2 ou ultérieur**. Installation manuelle possible : copier `custom_components/sfr_box_plus` dans `/config/custom_components/` puis redémarrer.
+
+## ✨ Fonctionnalités
 
 | | Sans appairage | Appairée (bouton WPS) |
 |---|:---:|:---:|
@@ -38,21 +60,9 @@ et **appairage par simple appui sur le bouton WPS** de la box — sans mot de pa
 Tout passe par le réseau local (`local_polling`, toutes les 30 secondes) : aucune
 donnée ne sort de chez vous.
 
-## Installation
+## ⚙️ Configuration
 
-### Via le Marketplace
-
-1. **Paramètres → Marketplace → Ajouter grâce à un lien** → collez `https://github.com/Dujonkev/sfr-box-plus` → **Ajouter**.
-2. Installez **SFR Box Plus**, puis redémarrez Home Assistant.
-
-### Manuellement
-
-Copiez `custom_components/sfr_box_plus` dans le dossier `custom_components` de votre
-configuration, puis redémarrez Home Assistant.
-
-## Configuration
-
-**Paramètres → Appareils et services → Ajouter une intégration → SFR Box Plus**
+**Paramètres → Appareils et services → Ajouter une intégration → SFR Box Plus** (ou le bouton du [démarrage rapide](#-démarrage-rapide)) :
 
 1. Indiquez l'adresse de la box (en général `192.168.1.1`).
 2. Choisissez **Appairer avec le bouton WPS**, puis **maintenez le bouton WPS de la box
@@ -64,6 +74,7 @@ Si l'appairage expire (par exemple après un redémarrage de la box), les capteu
 continuent de fonctionner et Home Assistant vous propose de **réappairer** : il
 suffit de maintenir à nouveau le bouton WPS 2 à 3 secondes.
 
+> [!NOTE]
 > Appuyer sur le bouton WPS ouvre aussi l'appairage Wi-Fi WPS de la box pendant
 > deux minutes, comme d'habitude : c'est sans conséquence.
 
@@ -210,21 +221,16 @@ cards:
 
 </details>
 
-## 🤖 Blueprint : Alerte nouvel appareil
+## 🤖 Blueprints
 
-[![Importer le blueprint dans Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fnouvel_appareil.yaml)
+| Blueprint | Rôle | Importer |
+|---|---|---|
+| 🆕 **Alerte nouvel appareil** | Notification quand un appareil jamais vu se connecte (nom, MAC, IP, Wi-Fi 2,4/5 GHz ou Ethernet) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fnouvel_appareil.yaml) |
+| 🚨 **Alertes box** | Notification quand internet est coupé, quand il revient (avec la durée) et quand la box chauffe trop | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Falerte_box.yaml) |
 
-Notification sur ton téléphone quand un appareil jamais vu se connecte à la box (nom, MAC, IP, Wi-Fi 2,4/5 GHz ou Ethernet). Clique sur le bouton, puis **Paramètres → Automatisations
-et scènes → Blueprints → Alerte nouvel appareil** pour créer l'automatisation.
-Fichier : [`blueprints/automation/sfr_box_plus/nouvel_appareil.yaml`](blueprints/automation/sfr_box_plus/nouvel_appareil.yaml).
+Après l'import : **Paramètres → Automatisations et scènes → Blueprints**, puis crée l'automatisation. Fichiers : [`blueprints/automation/sfr_box_plus/`](blueprints/automation/sfr_box_plus/).
 
-## 🚨 Blueprint : Alertes box (coupure, surchauffe)
-
-[![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Falerte_box.yaml)
-
-Notification quand internet est coupé, quand il revient (avec la durée), et quand la box chauffe trop.
-
-## Bon à savoir
+## 🩺 Bon à savoir et dépannage
 
 - La box expose l'API REST historique des box SFR (`/api/1.0/`). Sur la Box 8,
   certaines de ses méthodes renvoient des **valeurs factices** (liste Wi-Fi, canal,
@@ -233,12 +239,10 @@ Notification quand internet est coupé, quand il revient (avec la durée), et qu
 - Seule la méthode d'authentification **par bouton** est acceptée par la Box 8 : la
   connexion par mot de passe de l'API historique est refusée par la box.
 
-## Diagnostics
+**Signaler un problème** : **Paramètres → Appareils et services → SFR Box Plus → ⋮ → Télécharger les diagnostics** :
+le jeton, les adresses MAC et IP et le numéro de série sont masqués. Joins ce fichier à une [issue](https://github.com/Dujonkev/sfr-box-plus/issues).
 
-**Paramètres → Appareils et services → SFR Box Plus → ⋮ → Télécharger les diagnostics** :
-le jeton, les adresses MAC et IP et le numéro de série sont masqués.
-
-## Développement
+## 🧪 Développement
 
 ```bash
 pip install -r requirements_test.txt
@@ -249,14 +253,11 @@ ruff check .    # linter, aussi lancé par la CI
 Pour publier une version : mettre à jour `version` dans `manifest.json`, puis
 pousser un tag `vX.Y.Z` ; la release GitHub est créée automatiquement.
 
-## Avertissement
+## 📄 Avertissement et licence
 
-Projet personnel, non affilié à SFR ni à Altice. « SFR » est une marque de son
-propriétaire ; l'icône de ce dépôt est un dessin original.
+Nouveautés de chaque version : [CHANGELOG.md](CHANGELOG.md).
 
-## Licence
-
-MIT
+Projet personnel, non affilié à SFR ni à Altice. « SFR » est une marque de son propriétaire; l'icône de ce dépôt est un dessin original. Distribué sous licence [MIT](LICENSE).
 
 ## 🇬🇧 English
 

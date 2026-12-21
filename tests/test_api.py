@@ -21,7 +21,17 @@ from custom_components.sfr_box_plus.api import (
     _parse,
 )
 
-from .conftest import BUTTON_NOT_PUSHED, CHECK_TOKEN_OK, HOST, TOKEN, URL, mock_box
+from .conftest import (
+    BUTTON_NOT_PUSHED,
+    CHECK_TOKEN_OK,
+    DSL,
+    HOST,
+    METHOD_NOT_FOUND,
+    SYSTEM,
+    TOKEN,
+    URL,
+    mock_box,
+)
 
 
 def _client(hass: HomeAssistant, token: str | None = None) -> SfrBoxClient:
@@ -62,7 +72,9 @@ async def test_token_expired(hass: HomeAssistant, aioclient_mock: AiohttpClientM
     assert data.hosts
 
 
-async def test_reboot_requires_token(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_reboot_requires_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """Sans jeton, le redémarrage est refusé sans appel réseau."""
     mock_box(aioclient_mock)
     with pytest.raises(SfrBoxAuthError):
@@ -72,7 +84,7 @@ async def test_reboot_requires_token(hass: HomeAssistant, aioclient_mock: Aiohtt
 
 
 async def test_wait_for_button(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    """checkToken répond « bouton non pressé » puis OK."""
+    """checkToken répond « bouton non pressé » puis OK avec pause entre essais."""
     answers = iter([BUTTON_NOT_PUSHED, BUTTON_NOT_PUSHED, CHECK_TOKEN_OK])
 
     async def _route(method, url, data):
@@ -80,11 +92,15 @@ async def test_wait_for_button(hass: HomeAssistant, aioclient_mock: AiohttpClien
 
     aioclient_mock.get(URL, side_effect=_route)
     client = _client(hass)
-    assert await client.wait_for_button(TOKEN, max_wait=60) == TOKEN
+    with patch("custom_components.sfr_box_plus.api.asyncio.sleep") as mock_sleep:
+        assert await client.wait_for_button(TOKEN, max_wait=60) == TOKEN
+    assert mock_sleep.call_count == 2
     assert client.token == TOKEN
 
 
-async def test_wait_for_button_timeout(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_wait_for_button_timeout(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """Personne n'appuie : TimeoutError après le délai."""
     aioclient_mock.get(URL, text=BUTTON_NOT_PUSHED)
     with (
@@ -92,6 +108,47 @@ async def test_wait_for_button_timeout(hass: HomeAssistant, aioclient_mock: Aioh
         pytest.raises(TimeoutError),
     ):
         await _client(hass).wait_for_button(TOKEN, max_wait=120)
+
+
+async def test_token_never_leaks_in_http_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Une erreur HTTP 500 sur un appel authentifié ne divulgue jamais le jeton."""
+    secret = "super_secret_wps_token_987654321"
+    aioclient_mock.post(URL, status=500, text="Internal Server Error")
+    with pytest.raises(SfrBoxError) as err:
+        await _client(hass, secret).reboot()
+    assert secret not in str(err.value)
+    assert "500" in str(err.value)
+    assert err.value.__cause__ is None
+
+
+async def test_keepalive_tolerates_missing_voip(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Une box sans VoIP (erreur 112) garde l'authentification active."""
+    mock_box(aioclient_mock, voip=METHOD_NOT_FOUND)
+    client = _client(hass, TOKEN)
+    data = await client.fetch()
+    assert data.authenticated
+    assert data.voip == {}
+    assert client.token == TOKEN
+
+
+async def test_fetch_dsl_on_non_ftth_box(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Une box xDSL récupère les statistiques dsl.getInfo."""
+    mock_box(
+        aioclient_mock,
+        system=SYSTEM.replace('net_infra="ftth"', 'net_infra="vdsl"'),
+        ftth=METHOD_NOT_FOUND,
+        dsl=DSL,
+    )
+    data = await _client(hass).fetch()
+    assert data.ftth == {}
+    assert data.dsl["rate_down"] == "42000"
+    assert data.dsl["noise_down"] == "6.4"
 
 
 async def test_unreachable(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

@@ -35,7 +35,6 @@ triggers:
     entity_id: !input event_entity
     not_from:
       - unavailable
-      - unknown
 
 conditions:
   - condition: template

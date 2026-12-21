@@ -42,7 +42,7 @@ blueprint:
           unit_of_measurement: min
     notify:
       name: Action de notification
-      description: Par exemple notify.mobile_app_galaxy_s24kevin
+      description: Par exemple notify.mobile_app_mon_telephone
       selector:
         text:
 
@@ -78,7 +78,7 @@ actions:
           - action: "{{ notify }}"
             data:
               title: "🌐 Internet coupé"
-              message: La box SFR n'a plus internet depuis {{ trigger.for.total_seconds() // 60 | int }} min.
+              message: La box SFR n'a plus internet depuis {{ (trigger.for.total_seconds() // 60) | int }} min.
       - conditions:
           - condition: trigger
             id: retour

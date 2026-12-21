@@ -18,6 +18,7 @@ XML = '<?xml version="1.0" ?>\n<rsp stat="ok" version="1.0">\n{}\n</rsp>'
 SYSTEM = XML.format(
     f'<system product_id="BOX8F-UBE-r0" serial_number="SN0000000000" mac_addr="{BOX_MAC.upper()}" '
     'net_mode="router" net_infra="ftth" uptime="3446687" current_datetime="202611302218" '
+    'version_mainfirmware="BOX8-MAIN-R4.0.50" '
     'refclient="" idur="XXXX" alimvoltage="3303" temperature="35000" />'
 )
 WAN = XML.format(
@@ -25,19 +26,29 @@ WAN = XML.format(
     'infra6="Only" status6="up" uptime6="3446523" ipv6_addr="2001:db8:1:1b00::/56" />'
 )
 FTTH = XML.format('<ftth status="up" wanfibre="in" />')
+DSL = XML.format(
+    '<dsl status="up" linemode="VDSL2" uptime="12345" rate_down="42000" rate_up="8500" '
+    'noise_down="6.4" noise_up="7.1" attenuation_down="14.2" attenuation_up="9.5" />'
+)
 HOSTS = XML.format(
-    '<host type="pc" name="Telephone-Kevin" ip="192.168.1.5" mac="AA:BB:CC:00:00:01" iface="wlan1" probe="51" alive="51" status="online" />\n'
+    '<host type="pc" name="Telephone-Salon" ip="192.168.1.5" mac="AA:BB:CC:00:00:01" iface="wlan1" probe="51" alive="51" status="online" />\n'
     '<host type="pc" name="Camera" ip="192.168.1.149" mac="AA:BB:CC:00:00:02" iface="wlan0" probe="51" alive="51" status="online" />\n'
     '<host type="pc" name="" ip="192.168.1.30" mac="AA:BB:CC:00:00:03" iface="lan1" probe="51" alive="51" status="online" />\n'
     '<host type="pc" name="Tablette" ip="192.168.1.71" mac="AA:BB:CC:00:00:04" iface="wlan1" probe="51" alive="51" status="offline" />'
 )
 VOIP = XML.format('<voip status="up" infra="adsl" hook_status="onhook" callhistory_active="on" />')
+VOIP_FTTH = XML.format(
+    '<voip status="up" infra="ftth" hook_status="onhook" callhistory_active="on" />'
+)
 AUTH_NEEDED = '<?xml version="1.0" ?>\n<rsp stat="fail" version="1.0">\n<err code="115" msg="Authentication needed" />\n</rsp>'
+METHOD_NOT_FOUND = '<?xml version="1.0" ?>\n<rsp stat="fail" version="1.0">\n<err code="112" msg="Method not found" />\n</rsp>'
 BUTTON_NOT_PUSHED = '<?xml version="1.0" ?>\n<rsp stat="fail" version="1.0">\n<err code="203" msg="Push button not pushed" />\n</rsp>'
 GET_TOKEN = XML.format(f'<auth token="{TOKEN}" method="button" />')
 CHECK_TOKEN_OK = XML.format(f'<auth token="{TOKEN}" />')
 OK = XML.format("")
-WLAN = XML.format('<wlan active="on" channel="6" mode="11ax"><wl0 ssid="SFR_ABCD" enc="WPA2-PSK" /></wlan>')
+WLAN = XML.format(
+    '<wlan active="on" channel="6" mode="11ax"><wl0 ssid="SFR_ABCD" enc="WPA2-PSK" /></wlan>'
+)
 
 
 def mock_box(
@@ -46,6 +57,11 @@ def mock_box(
     token_valid: bool = True,
     hosts: str = HOSTS,
     wan: str | None = None,
+    system: str | None = None,
+    ftth: str | None = None,
+    dsl: str | None = None,
+    voip: str | None = None,
+    wlan: str | None = None,
 ) -> None:
     """Simule la box : routes selon le paramètre ``method``."""
 
@@ -55,16 +71,18 @@ def mock_box(
         )
 
         api_method = url.query.get("method")
+        voip_body = voip if voip is not None else VOIP
         body = {
-            "system.getInfo": SYSTEM,
+            "system.getInfo": system or SYSTEM,
             "wan.getInfo": wan or WAN,
-            "ftth.getInfo": FTTH,
+            "ftth.getInfo": ftth if ftth is not None else FTTH,
+            "dsl.getInfo": dsl if dsl is not None else METHOD_NOT_FOUND,
             "lan.getHostsList": hosts,
             "auth.getToken": GET_TOKEN,
             "auth.checkToken": CHECK_TOKEN_OK,
-            "voip.getInfo": VOIP if token_valid and url.query.get("token") else AUTH_NEEDED,
+            "voip.getInfo": voip_body if token_valid and url.query.get("token") else AUTH_NEEDED,
             "system.reboot": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
-            "wlan.getInfo": WLAN,
+            "wlan.getInfo": wlan if wlan is not None else WLAN,
             "wlan.enable": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
             "wlan.disable": OK if token_valid and url.query.get("token") else AUTH_NEEDED,
         }.get(api_method, AUTH_NEEDED)

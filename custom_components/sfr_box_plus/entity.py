@@ -13,9 +13,7 @@ class SfrBoxEntity(CoordinatorEntity[SfrBoxCoordinator]):
 
     _attr_has_entity_name = True
 
-    def __init__(
-        self, coordinator: SfrBoxCoordinator, description: EntityDescription
-    ) -> None:
+    def __init__(self, coordinator: SfrBoxCoordinator, description: EntityDescription) -> None:
         """Initialise l'entité."""
         super().__init__(coordinator)
         self.entity_description = description

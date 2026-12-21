@@ -12,13 +12,22 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from custom_components.sfr_box_plus.const import CONF_TOKEN, DOMAIN
+from custom_components.sfr_box_plus import async_remove_config_entry_device, async_remove_entry
+from custom_components.sfr_box_plus.const import (
+    CONF_SCAN_INTERVAL,
+    CONF_TOKEN,
+    CONF_TRACKED,
+    DOMAIN,
+    SERVICE_FORGET_KNOWN_HOSTS,
+    SERVICE_RESET_OUTAGES,
+)
 from custom_components.sfr_box_plus.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import URL, mock_box
+from .conftest import DSL, METHOD_NOT_FOUND, SYSTEM, URL, VOIP_FTTH, mock_box
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -62,6 +71,9 @@ async def test_entities(
     assert state("sensor", "ethernet_devices") == "1"
     assert state("sensor", "wan_ip") == "203.0.113.7"
     assert state("sensor", "temperature") == "35.0"
+    assert state("sensor", "net_infra") == "ftth"
+    assert state("sensor", "firmware_version") == "BOX8-MAIN-R4.0.50"
+    assert state("sensor", "ongoing_outage_duration") == "0"
     assert state("binary_sensor", "internet") == "on"
     assert state("binary_sensor", "fiber") == "on"
     assert state("binary_sensor", "paired") == "on"
@@ -102,7 +114,10 @@ async def test_reboot(
     mock_box(aioclient_mock)
     await _setup(hass, config_entry)
     await hass.services.async_call(
-        "button", "press", {"entity_id": _entity(hass, "button", "reboot", config_entry)}, blocking=True
+        "button",
+        "press",
+        {"entity_id": _entity(hass, "button", "reboot", config_entry)},
+        blocking=True,
     )
     method, url, _, _ = aioclient_mock.mock_calls[-1]
     assert method == "POST"
@@ -112,21 +127,21 @@ async def test_reboot(
 async def test_token_lost(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
 ) -> None:
-    """Jeton expiré : capteurs toujours là, bouton indisponible, réappairage proposé."""
+    """Jeton expiré : capteurs toujours là, réappairage proposé sans issue dupliquée."""
     mock_box(aioclient_mock, token_valid=False)
     await _setup(hass, config_entry)
     assert config_entry.state is ConfigEntryState.LOADED
     assert config_entry.data[CONF_TOKEN] is None
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"pairing_lost_{config_entry.entry_id}")
-    assert issue is not None
+    assert issue is None
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert any(f["context"]["source"] == "reauth" for f in flows)
     assert hass.states.get(_entity(hass, "sensor", "connected_devices", config_entry)).state == "3"
+    # L'interrupteur Wi-Fi reste enregistré (indisponible tant que non appairé).
+    assert hass.states.get(_entity(hass, "switch", "wifi", config_entry)).state == STATE_UNAVAILABLE
 
 
-async def test_unpaired_button(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
-) -> None:
+async def test_unpaired_button(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """Sans appairage, le bouton de redémarrage est indisponible."""
     entry = MockConfigEntry(
         domain=DOMAIN, unique_id="6c:38:a1:00:00:01", data={"host": "192.168.1.1", CONF_TOKEN: None}
@@ -174,14 +189,27 @@ async def test_new_device_tracked(
 async def test_diagnostics(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
 ) -> None:
-    """Les diagnostics masquent jeton, MAC, IP et numéro de série."""
+    """Les diagnostics masquent jeton, MAC, IP, SSID, tracked_devices et numéro de série."""
     mock_box(aioclient_mock)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_TRACKED: ["aa:bb:cc:00:00:01"]}
+    )
     await _setup(hass, config_entry)
     diag = await async_get_config_entry_diagnostics(hass, config_entry)
     text = str(diag)
-    for secret in ("0123456789abcdef", "SN0000000000", "203.0.113.7", "6C:38:A1", "aa:bb:cc"):
+    for secret in (
+        "0123456789abcdef",
+        "SN0000000000",
+        "203.0.113.7",
+        "6C:38:A1",
+        "aa:bb:cc",
+        "SFR_ABCD",
+    ):
         assert secret not in text
     assert diag["hosts"]["online"] == 3
+    assert diag["wlan"]["active"] == "on"
+    assert "total" in diag["outages"]
 
 
 async def test_token_lost_does_not_reload(
@@ -199,7 +227,6 @@ async def test_token_lost_does_not_reload(
         hass.config_entries.async_update_entry(config_entry, options={"track_new_devices": True})
         await hass.async_block_till_done()
         reload.assert_called_once()
-
 
 
 async def test_new_device_event(
@@ -286,3 +313,146 @@ async def test_outage_history(
     duration = hass.states.get(_entity(hass, "sensor", "last_outage_duration", config_entry))
     assert float(duration.state) == pytest.approx(4, abs=0.2)
     assert hass.states.get(_entity(hass, "sensor", "outages_total", config_entry)).state == "1"
+    last_outage = hass.states.get(_entity(hass, "sensor", "last_outage", config_entry))
+    assert "ongoing_since" in last_outage.attributes
+    assert "en_cours_depuis" not in last_outage.attributes
+
+
+async def test_no_phantom_new_device_on_failed_poll_and_multi_host(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Un poll en échec ne réémet pas new_device ; 2 nouveaux appareils sont tous émis."""
+    from .conftest import HOSTS
+
+    mock_box(aioclient_mock)
+    await _setup(hass, config_entry)
+    event_entity = _entity(hass, "event", "new_device", config_entry)
+
+    seen_macs: list[str] = []
+
+    def _on_state(event) -> None:
+        new_state = event.data.get("new_state")
+        if new_state and new_state.attributes.get("mac"):
+            seen_macs.append(new_state.attributes["mac"])
+
+    hass.bus.async_listen("state_changed", _on_state)
+
+    aioclient_mock.clear_requests()
+    mock_box(
+        aioclient_mock,
+        hosts=HOSTS.replace(
+            "</rsp>",
+            '<host type="pc" name="DevA" ip="192.168.1.91" mac="AA:BB:CC:00:00:91" iface="wlan1" status="online" />\n'
+            '<host type="pc" name="DevB" ip="192.168.1.92" mac="AA:BB:CC:00:00:92" iface="lan1" status="online" />\n</rsp>',
+        ),
+    )
+    coordinator = config_entry.runtime_data
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert seen_macs == ["aa:bb:cc:00:00:91", "aa:bb:cc:00:00:92"]
+
+    # Poll en échec : aucun événement fantôme réémis.
+    seen_macs.clear()
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(URL, exc=TimeoutError())
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert seen_macs == []
+    assert hass.states.get(event_entity).state == STATE_UNAVAILABLE
+
+
+async def test_services_and_scan_interval(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Services reset_outages & forget_known_hosts + intervalle configurable."""
+    from .conftest import WAN
+
+    mock_box(aioclient_mock)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, options={CONF_SCAN_INTERVAL: 45})
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    assert coordinator.update_interval == timedelta(seconds=45)
+
+    # Simule une coupure puis appelle sfr_box_plus.reset_outages.
+    aioclient_mock.clear_requests()
+    mock_box(aioclient_mock, wan=WAN.replace('status="up"', 'status="down"', 1))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(_entity(hass, "sensor", "outages_total", config_entry)).state == "1"
+
+    aioclient_mock.clear_requests()
+    mock_box(aioclient_mock)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        DOMAIN, SERVICE_RESET_OUTAGES, {"config_entry_id": config_entry.entry_id}, blocking=True
+    )
+    assert hass.states.get(_entity(hass, "sensor", "outages_total", config_entry)).state == "0"
+    assert hass.states.get(_entity(hass, "sensor", "outages_today", config_entry)).state == "0"
+
+    await hass.services.async_call(DOMAIN, SERVICE_FORGET_KNOWN_HOSTS, {}, blocking=True)
+    assert coordinator._known == set(coordinator.data.hosts)
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, SERVICE_RESET_OUTAGES, {"config_entry_id": "nonexistent"}, blocking=True
+        )
+
+
+async def test_remove_device_and_cleanup_stores(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Suppression d'appareil obsolète autorisée, box protégée, et stores nettoyés."""
+    mock_box(aioclient_mock)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_TRACKED: ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:04"]}
+    )
+    await _setup(hass, config_entry)
+    dev_reg = dr.async_get(hass)
+    box_device = dev_reg.async_get_device(identifiers={(DOMAIN, config_entry.unique_id)})
+    assert box_device is not None
+    assert not await async_remove_config_entry_device(hass, config_entry, box_device)
+
+    online_dev = dev_reg.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:01")}
+    )
+    offline_dev = dev_reg.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:04")}
+    )
+    assert online_dev is not None and offline_dev is not None
+    assert not await async_remove_config_entry_device(hass, config_entry, online_dev)
+    assert await async_remove_config_entry_device(hass, config_entry, offline_dev)
+
+    with patch("custom_components.sfr_box_plus.Store.async_remove") as mock_remove:
+        await async_remove_entry(hass, config_entry)
+    assert mock_remove.call_count == 2
+
+
+async def test_dsl_and_real_voip_sensors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Capteurs xDSL et VoIP réel créés (désactivés par défaut) sur box compatible."""
+    mock_box(
+        aioclient_mock,
+        system=SYSTEM.replace('net_infra="ftth"', 'net_infra="vdsl"'),
+        ftth=METHOD_NOT_FOUND,
+        dsl=DSL,
+        voip=VOIP_FTTH,
+    )
+    await _setup(hass, config_entry)
+    registry = er.async_get(hass)
+    for key in (
+        "dsl_rate_down",
+        "dsl_rate_up",
+        "dsl_noise_down",
+        "dsl_attenuation_down",
+        "voip_status",
+    ):
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.unique_id}_{key}"
+        )
+        assert entity_id is not None, key
+        entry = registry.async_get(entity_id)
+        assert entry is not None and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION

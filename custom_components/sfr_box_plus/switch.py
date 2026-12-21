@@ -27,10 +27,8 @@ async def async_setup_entry(
     entry: SfrBoxConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crée l'interrupteur Wi-Fi si la box donne l'état de son Wi-Fi."""
-    coordinator = entry.runtime_data
-    if "active" in coordinator.data.wlan:
-        async_add_entities([SfrWifiSwitch(coordinator, WIFI)])
+    """Crée l'interrupteur Wi-Fi (reste indisponible tant que la box n'est pas appairée)."""
+    async_add_entities([SfrWifiSwitch(entry.runtime_data, WIFI)])
 
 
 class SfrWifiSwitch(SfrBoxEntity, SwitchEntity):
@@ -38,7 +36,7 @@ class SfrWifiSwitch(SfrBoxEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Disponible seulement si la box est appairée."""
+        """Disponible seulement si la box est appairée et expose l'état Wi-Fi."""
         return (
             super().available
             and self.coordinator.data.authenticated
@@ -46,15 +44,16 @@ class SfrWifiSwitch(SfrBoxEntity, SwitchEntity):
         )
 
     @property
-    def is_on(self) -> bool:
-        return self.coordinator.data.wlan.get("active") == "on"
+    def is_on(self) -> bool | None:
+        active = self.coordinator.data.wlan.get("active")
+        if active is None:
+            return None
+        return active == "on"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         wlan = self.coordinator.data.wlan
-        return {
-            key: wlan[key] for key in ("ssid", "channel", "mode") if wlan.get(key)
-        }
+        return {key: wlan[key] for key in ("ssid", "channel", "mode") if wlan.get(key)}
 
     async def _set(self, enabled: bool) -> None:
         try:

@@ -235,7 +235,7 @@
       "message": "Could not change the box Wi-Fi: {error}"
     },
     "invalid_config_entry": {
-      "message": "SFR Box Plus entry '{entry_id}' was not found or is not loaded."
+      "message": "SFR Box Plus entry \"{entry_id}\" was not found or is not loaded."
     },
     "no_loaded_entry": {
       "message": "No loaded SFR Box Plus integration entry is available."

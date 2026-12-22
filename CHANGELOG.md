@@ -1,9 +1,16 @@
 # Journal des versions
 
-## Non publié
+## 0.5.0
 
-- Documentation : installation via le **Marketplace** de Home Assistant (au lieu de HACS).
-- Image d'aperçu des fonctionnalités et vignette de partage (`docs/`).
+- **Nouveaux capteurs** : version du firmware, durée de la coupure en cours, SSID et canal Wi-Fi, et capteurs de diagnostic VoIP et xDSL (désactivés par défaut).
+- **Intervalle d'actualisation réglable** dans les options (de 10 à 300 secondes).
+- **Appairage WPS possible plus tard** depuis « Reconfigurer », sans supprimer l'intégration.
+- **Nouvelles actions** : `sfr_box_plus.reset_outages` (remet à zéro l'historique des coupures) et `sfr_box_plus.forget_known_hosts` (oublie les appareils déjà vus).
+- **Suppression des appareils obsolètes** depuis la page de l'appareil ; la box active reste protégée.
+- Plus d'événement « nouvel appareil » fantôme après une actualisation en échec, et tous les nouveaux appareils sont signalés quand plusieurs arrivent en même temps.
+- Le jeton WPS n'apparaît plus dans les messages d'erreur ; les diagnostics masquent aussi les appareils suivis, le SSID et les clés Wi-Fi.
+- Nouveau blueprint **« Changement d'IP WAN »** et carte d'exemple « appareils connectés » ; correction des blueprints « Nouvel appareil » et « Alertes box ».
+- Documentation : installation via le **Marketplace** de Home Assistant, image d'aperçu et vignette de partage.
 
 ## 0.4.0
 

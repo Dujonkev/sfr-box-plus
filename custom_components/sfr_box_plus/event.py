@@ -32,6 +32,9 @@ class SfrNewDeviceEvent(SfrBoxEntity, EventEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
+        if not self.coordinator.last_update_success or not self.coordinator.new_hosts:
+            super()._handle_coordinator_update()
+            return
         for host in self.coordinator.new_hosts:
             self._trigger_event(
                 "new_device",
@@ -42,4 +45,4 @@ class SfrNewDeviceEvent(SfrBoxEntity, EventEntity):
                     "connection": host.connection,
                 },
             )
-        super()._handle_coordinator_update()
+            self.async_write_ha_state()

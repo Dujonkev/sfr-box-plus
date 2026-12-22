@@ -61,7 +61,9 @@ async def test_skip_pairing(hass: HomeAssistant, aioclient_mock: AiohttpClientMo
     assert result["data"][CONF_TOKEN] is None
 
 
-async def test_button_timeout_then_retry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_button_timeout_then_retry(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """Bouton non pressé : menu d'échec, puis nouvel essai réussi."""
     mock_box(aioclient_mock)
     result = await _start(hass)
@@ -127,12 +129,17 @@ async def test_options(
     assert {"value": "aa:bb:cc:00:00:04", "label": "Tablette (AA:BB:CC:00:00:04)"} in labels
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"tracked_devices": ["aa:bb:cc:00:00:04"], "track_new_devices": False},
+        {
+            "tracked_devices": ["aa:bb:cc:00:00:04"],
+            "track_new_devices": False,
+            "scan_interval": 60,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options == {
         "tracked_devices": ["aa:bb:cc:00:00:04"],
         "track_new_devices": False,
+        "scan_interval": 60,
     }
 
 
@@ -145,11 +152,42 @@ async def test_reconfigure(
     result = await config_entry.start_reconfigure_flow(hass)
     assert result["step_id"] == "reconfigure"
     with patch(SETUP, return_value=True):
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"host": HOST}
-        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
+
+
+async def test_reconfigure_pair_wps(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Un utilisateur ayant ignoré WPS peut appairer la box plus tard via Reconfigurer."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=BOX_MAC, data={"host": HOST, CONF_TOKEN: None})
+    entry.add_to_hass(hass)
+    mock_box(aioclient_mock)
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    with patch(WAIT, return_value="later_token"), patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": HOST, "pair_wps": True}
+        )
+        if result["type"] is FlowResultType.SHOW_PROGRESS:
+            await hass.async_block_till_done()
+            result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_TOKEN] == "later_token"
+
+
+async def test_pair_unexpected_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Une erreur inattendue durant l'attente WPS renvoie vers pair_failed."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    with patch(WAIT, side_effect=RuntimeError("boom")):
+        result = await _pair(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "pair_failed"
 
 
 async def test_reconfigure_wrong_box(

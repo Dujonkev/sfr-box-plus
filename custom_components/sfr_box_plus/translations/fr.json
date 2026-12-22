@@ -13,7 +13,7 @@
       },
       "pair_menu": {
         "title": "Appairage",
-        "description": "Appairez Home Assistant avec la box en appuyant sur son bouton WPS. L'appairage débloque le redémarrage de la box ; sans lui, vous aurez quand même les capteurs et le suivi des appareils connectés.",
+        "description": "Appairez Home Assistant avec la box en appuyant sur son bouton WPS. L'appairage débloque le redémarrage de la box et l'interrupteur Wi-Fi ; sans lui, vous aurez quand même les capteurs et le suivi des appareils connectés.",
         "menu_options": {
           "pair": "Appairer avec le bouton WPS",
           "skip": "Continuer sans appairage"
@@ -32,13 +32,15 @@
         "description": "L'appairage avec la box a expiré (redémarrage de la box, par exemple). Cliquez sur Valider, puis maintenez le bouton WPS de la box enfoncé 2 à 3 secondes."
       },
       "reconfigure": {
-        "title": "Changer l'adresse de la box",
-        "description": "Nouvelle adresse de votre box SFR (il doit s'agir de la même box).",
+        "title": "Reconfigurer la box SFR",
+        "description": "Modifiez l'adresse de votre box SFR (il doit s'agir de la même box) ou appairez-la avec le bouton WPS.",
         "data": {
-          "host": "Adresse de la box"
+          "host": "Adresse de la box",
+          "pair_wps": "Appairer avec le bouton WPS"
         },
         "data_description": {
-          "host": "Adresse IP ou nom de la box sur votre réseau local."
+          "host": "Adresse IP ou nom de la box sur votre réseau local.",
+          "pair_wps": "Cochez pour appairer (ou réappairer) la box via son bouton WPS et débloquer le redémarrage et l'interrupteur Wi-Fi."
         }
       }
     },
@@ -54,21 +56,23 @@
       "already_configured": "Cette box est déjà configurée.",
       "reauth_successful": "Box réappairée.",
       "wrong_box": "Cette adresse correspond à une autre box.",
-      "reconfigure_successful": "Adresse de la box mise à jour."
+      "reconfigure_successful": "Configuration de la box mise à jour."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "SFR Box Plus",
-        "description": "Choisissez les appareils dont Home Assistant doit suivre la présence. Décocher un appareil supprime son traceur.",
+        "description": "Choisissez les appareils dont Home Assistant doit suivre la présence et ajustez l'intervalle d'interrogation. Décocher un appareil supprime son traceur.",
         "data": {
           "tracked_devices": "Appareils à suivre",
-          "track_new_devices": "Suivre tous les appareils (crée un appareil par équipement du réseau)"
+          "track_new_devices": "Suivre tous les appareils (crée un appareil par équipement du réseau)",
+          "scan_interval": "Intervalle de mise à jour"
         },
         "data_description": {
           "tracked_devices": "Liste des appareils vus par la box.",
-          "track_new_devices": "Déconseillé sur un grand réseau : crée des dizaines d'appareils."
+          "track_new_devices": "Déconseillé sur un grand réseau : crée des dizaines d'appareils.",
+          "scan_interval": "Fréquence d'interrogation locale de la box (de 10 à 300 secondes)."
         }
       }
     }
@@ -124,7 +128,45 @@
         "name": "Tension d'alimentation"
       },
       "net_infra": {
-        "name": "Type de ligne"
+        "name": "Type de ligne",
+        "state": {
+          "ftth": "Fibre (FTTH)",
+          "adsl": "ADSL",
+          "vdsl": "VDSL",
+          "gprs": "4G / GPRS",
+          "unknown": "Inconnu"
+        }
+      },
+      "firmware_version": {
+        "name": "Version du firmware"
+      },
+      "wifi_ssid": {
+        "name": "SSID Wi-Fi"
+      },
+      "wifi_channel": {
+        "name": "Canal Wi-Fi"
+      },
+      "voip_status": {
+        "name": "État de la ligne VoIP",
+        "state": {
+          "up": "Active",
+          "down": "Hors ligne",
+          "disabled": "Désactivée",
+          "error": "Erreur",
+          "unknown": "Inconnu"
+        }
+      },
+      "dsl_rate_down": {
+        "name": "Débit descendant DSL"
+      },
+      "dsl_rate_up": {
+        "name": "Débit montant DSL"
+      },
+      "dsl_noise_down": {
+        "name": "Marge de bruit descendante DSL"
+      },
+      "dsl_attenuation_down": {
+        "name": "Atténuation descendante DSL"
       },
       "outages_today": {
         "name": "Coupures internet aujourd'hui"
@@ -137,6 +179,9 @@
       },
       "last_outage_duration": {
         "name": "Durée de la dernière coupure"
+      },
+      "ongoing_outage_duration": {
+        "name": "Durée de la coupure en cours"
       }
     },
     "event": {
@@ -157,6 +202,28 @@
       }
     }
   },
+  "services": {
+    "reset_outages": {
+      "name": "Réinitialiser l'historique des coupures",
+      "description": "Remet à zéro les compteurs de coupures internet et la date de la dernière coupure.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Box SFR",
+          "description": "Entrée SFR Box Plus à réinitialiser (par défaut, toutes les box chargées)."
+        }
+      }
+    },
+    "forget_known_hosts": {
+      "name": "Oublier les appareils connus",
+      "description": "Efface les anciens appareils mémorisés et repart de la liste des appareils actuellement vus par la box.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Box SFR",
+          "description": "Entrée SFR Box Plus à réinitialiser (par défaut, toutes les box chargées)."
+        }
+      }
+    }
+  },
   "exceptions": {
     "not_paired": {
       "message": "La box n'est pas appairée : réappairez-la avec le bouton WPS."
@@ -166,12 +233,18 @@
     },
     "wifi_failed": {
       "message": "Impossible de changer le Wi-Fi de la box : {error}"
+    },
+    "invalid_config_entry": {
+      "message": "L'entrée SFR Box Plus « {entry_id} » est introuvable ou n'est pas chargée."
+    },
+    "no_loaded_entry": {
+      "message": "Aucune entrée SFR Box Plus chargée n'est disponible."
     }
   },
   "issues": {
     "pairing_lost": {
       "title": "Box SFR à réappairer",
-      "description": "L'appairage avec la box SFR a expiré. Les capteurs et le suivi des appareils continuent de fonctionner, mais le redémarrage est indisponible. Ouvrez Paramètres → Appareils et services pour réappairer avec le bouton WPS."
+      "description": "L'appairage avec la box SFR a expiré. Les capteurs et le suivi des appareils continuent de fonctionner, mais le redémarrage et l'interrupteur Wi-Fi sont indisponibles. Ouvrez Paramètres → Appareils et services pour réappairer avec le bouton WPS."
     }
   }
 }

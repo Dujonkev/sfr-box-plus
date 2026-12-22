@@ -10,6 +10,8 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -19,6 +21,9 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -28,14 +33,19 @@ from homeassistant.helpers.selector import (
 from .api import SfrBoxClient, SfrBoxError
 from .const import (
     BUTTON_TIMEOUT,
+    CONF_SCAN_INTERVAL,
     CONF_TOKEN,
     CONF_TRACK_NEW,
     CONF_TRACKED,
     DEFAULT_HOST,
+    DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
+CONF_PAIR_WPS = "pair_wps"
 
 
 class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -60,9 +70,14 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
     def _client(self) -> SfrBoxClient:
         return SfrBoxClient(async_get_clientsession(self.hass), self._host)
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    def _cancel_pair_task(self) -> None:
+        """Annule proprement une éventuelle tâche d'attente WPS en cours."""
+        if self._pair_task is not None:
+            if not self._pair_task.done():
+                self._pair_task.cancel()
+            self._pair_task = None
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Adresse de la box."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -86,9 +101,7 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self.async_step_pair_menu()
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {vol.Required(CONF_HOST, default=self._host): str}
-            ),
+            data_schema=vol.Schema({vol.Required(CONF_HOST, default=self._host): str}),
             errors=errors,
         )
 
@@ -105,9 +118,7 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
             raise SfrBoxError(f"Appairage par bouton non proposé ({methods})")
         return await client.wait_for_button(token, BUTTON_TIMEOUT)
 
-    async def async_step_pair(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Attend l'appui sur le bouton WPS de la box."""
         if self._pair_task is None:
             self._pair_error = None
@@ -125,9 +136,16 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         except TimeoutError:
             self._pair_error = "timeout"
             return self.async_show_progress_done(next_step_id="pair_failed")
+        except asyncio.CancelledError:
+            self._pair_error = "cancelled"
+            return self.async_show_progress_done(next_step_id="pair_failed")
         except SfrBoxError:
             _LOGGER.debug("Appairage avec la box SFR impossible", exc_info=True)
             self._pair_error = "cannot_connect"
+            return self.async_show_progress_done(next_step_id="pair_failed")
+        except Exception:
+            _LOGGER.exception("Erreur inattendue lors de l'appairage avec la box SFR")
+            self._pair_error = "unknown"
             return self.async_show_progress_done(next_step_id="pair_failed")
         return self.async_show_progress_done(next_step_id="finish")
 
@@ -135,28 +153,35 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Bouton non pressé à temps : réessayer ou continuer sans appairage."""
-        options = ["pair"] if self.source == "reauth" else ["pair", "skip"]
+        self._cancel_pair_task()
+        options = ["pair"] if self.source == SOURCE_REAUTH else ["pair", "skip"]
         return self.async_show_menu(
             step_id="pair_failed",
             menu_options=options,
             description_placeholders={"reason": self._pair_error or "timeout"},
         )
 
-    async def async_step_skip(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ajoute la box sans appairage (données publiques uniquement)."""
+    async def async_step_skip(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ajoute ou met à jour la box sans nouvel appairage."""
+        self._cancel_pair_task()
         self._token = None
         return await self.async_step_finish()
 
-    async def async_step_finish(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Crée l'entrée, ou met à jour le jeton lors d'un réappairage."""
-        if self.source == "reauth":
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Crée l'entrée, ou met à jour le jeton / l'adresse."""
+        self._cancel_pair_task()
+        if self.source == SOURCE_REAUTH:
             return self.async_update_reload_and_abort(
                 self._get_reauth_entry(),
                 data_updates={CONF_TOKEN: self._token},
+            )
+        if self.source == SOURCE_RECONFIGURE:
+            updates: dict[str, Any] = {CONF_HOST: self._host}
+            if self._token is not None:
+                updates[CONF_TOKEN] = self._token
+            return self.async_update_reload_and_abort(
+                self._get_reconfigure_entry(),
+                data_updates=updates,
             )
         return self.async_create_entry(
             title=self._title,
@@ -166,7 +191,7 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change l'adresse de la box (même box, MAC identique)."""
+        """Change l'adresse de la box et/ou lance l'appairage par bouton WPS."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -185,20 +210,23 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                 else:
                     await self.async_set_unique_id(mac)
                     self._abort_if_unique_id_mismatch(reason="wrong_box")
+                    if user_input.get(CONF_PAIR_WPS):
+                        return await self.async_step_pair()
                     return self.async_update_reload_and_abort(
                         entry, data_updates={CONF_HOST: self._host}
                     )
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema(
-                {vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}
+                {
+                    vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
+                    vol.Optional(CONF_PAIR_WPS, default=False): bool,
+                }
             ),
             errors=errors,
         )
 
-    async def async_step_reauth(
-        self, entry_data: Mapping[str, Any]
-    ) -> ConfigFlowResult:
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """Jeton expiré : on propose de réappuyer sur le bouton."""
         self._host = entry_data[CONF_HOST]
         return await self.async_step_reauth_confirm()
@@ -213,14 +241,15 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SfrBoxPlusOptionsFlow(OptionsFlow):
-    """Options : appareils à suivre."""
+    """Options : appareils à suivre et intervalle de rafraîchissement."""
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Choix des appareils suivis par la présence."""
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choix des appareils suivis par la présence et de l'intervalle."""
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            data = dict(user_input)
+            if CONF_SCAN_INTERVAL in data:
+                data[CONF_SCAN_INTERVAL] = int(data[CONF_SCAN_INTERVAL])
+            return self.async_create_entry(data=data)
         options = dict(self.config_entry.options)
         current = [m.lower() for m in options.get(CONF_TRACKED, [])]
         hosts: dict[str, str] = {}
@@ -247,9 +276,19 @@ class SfrBoxPlusOptionsFlow(OptionsFlow):
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
-                    vol.Required(
-                        CONF_TRACK_NEW, default=options.get(CONF_TRACK_NEW, False)
-                    ): bool,
+                    vol.Required(CONF_TRACK_NEW, default=options.get(CONF_TRACK_NEW, False)): bool,
+                    vol.Optional(
+                        CONF_SCAN_INTERVAL,
+                        default=int(options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_SCAN_INTERVAL,
+                            max=MAX_SCAN_INTERVAL,
+                            step=1,
+                            mode=NumberSelectorMode.BOX,
+                            unit_of_measurement="s",
+                        )
+                    ),
                 }
             ),
         )

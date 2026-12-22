@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -13,7 +14,9 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    SIGNAL_STRENGTH_DECIBELS,
     EntityCategory,
+    UnitOfDataRate,
     UnitOfElectricPotential,
     UnitOfTemperature,
     UnitOfTime,
@@ -23,10 +26,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import SfrBoxConfigEntry
-from .api import BoxData, as_int
+from .api import BoxData, as_float, as_int
 from .entity import SfrBoxEntity
 
 PARALLEL_UPDATES = 0
+
+NET_INFRA_OPTIONS = ["ftth", "adsl", "vdsl", "gprs", "unknown"]
+VOIP_STATUS_OPTIONS = ["up", "down", "disabled", "error", "unknown"]
 
 
 def _count(connection: str | None) -> Callable[[BoxData], int]:
@@ -46,6 +52,30 @@ def _scaled(section: str, key: str, factor: float) -> Callable[[BoxData], float 
         return None if raw is None else round(raw / factor, 1)
 
     return _value
+
+
+def _lower_or_none(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip().lower()
+    return cleaned or None
+
+
+def _has_real_voip(data: BoxData) -> bool:
+    """Vrai si la box renvoie un statut VoIP réel (filtre les valeurs factices Box 8)."""
+    if not data.voip.get("status"):
+        return False
+    return not (
+        _lower_or_none(data.system.get("net_infra")) == "ftth"
+        and _lower_or_none(data.voip.get("infra")) == "adsl"
+    )
+
+
+def _has_dsl(data: BoxData) -> bool:
+    """Vrai si la box remonte des statistiques xDSL valides (débit non nul)."""
+    return (as_int(data.dsl.get("rate_down")) or 0) > 0 or (
+        as_int(data.dsl.get("rate_up")) or 0
+    ) > 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -114,6 +144,7 @@ SENSORS: tuple[SfrSensorDescription, ...] = (
         translation_key="temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_scaled("system", "temperature", 1000),
@@ -124,6 +155,7 @@ SENSORS: tuple[SfrSensorDescription, ...] = (
         translation_key="power_voltage",
         device_class=SensorDeviceClass.VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=1,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
@@ -133,8 +165,87 @@ SENSORS: tuple[SfrSensorDescription, ...] = (
     SfrSensorDescription(
         key="net_infra",
         translation_key="net_infra",
+        device_class=SensorDeviceClass.ENUM,
+        options=NET_INFRA_OPTIONS,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d: d.system.get("net_infra") or None,
+        value_fn=lambda d: _lower_or_none(d.system.get("net_infra")),
+    ),
+    SfrSensorDescription(
+        key="firmware_version",
+        translation_key="firmware_version",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.system.get("version_mainfirmware") or None,
+        exists_fn=lambda d: bool(d.system.get("version_mainfirmware")),
+    ),
+    SfrSensorDescription(
+        key="wifi_ssid",
+        translation_key="wifi_ssid",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: d.wlan.get("ssid") or None,
+        exists_fn=lambda d: bool(d.wlan.get("ssid")),
+    ),
+    SfrSensorDescription(
+        key="wifi_channel",
+        translation_key="wifi_channel",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: d.wlan.get("channel") or None,
+        exists_fn=lambda d: bool(d.wlan.get("channel")),
+    ),
+    SfrSensorDescription(
+        key="voip_status",
+        translation_key="voip_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=VOIP_STATUS_OPTIONS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: _lower_or_none(d.voip.get("status")),
+        exists_fn=_has_real_voip,
+    ),
+    SfrSensorDescription(
+        key="dsl_rate_down",
+        translation_key="dsl_rate_down",
+        device_class=SensorDeviceClass.DATA_RATE,
+        native_unit_of_measurement=UnitOfDataRate.KILOBITS_PER_SECOND,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: as_int(d.dsl.get("rate_down")),
+        exists_fn=lambda d: _has_dsl(d) and as_int(d.dsl.get("rate_down")) is not None,
+    ),
+    SfrSensorDescription(
+        key="dsl_rate_up",
+        translation_key="dsl_rate_up",
+        device_class=SensorDeviceClass.DATA_RATE,
+        native_unit_of_measurement=UnitOfDataRate.KILOBITS_PER_SECOND,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: as_int(d.dsl.get("rate_up")),
+        exists_fn=lambda d: _has_dsl(d) and as_int(d.dsl.get("rate_up")) is not None,
+    ),
+    SfrSensorDescription(
+        key="dsl_noise_down",
+        translation_key="dsl_noise_down",
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: as_float(d.dsl.get("noise_down")),
+        exists_fn=lambda d: _has_dsl(d) and as_float(d.dsl.get("noise_down")) is not None,
+    ),
+    SfrSensorDescription(
+        key="dsl_attenuation_down",
+        translation_key="dsl_attenuation_down",
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d: as_float(d.dsl.get("attenuation_down")),
+        exists_fn=lambda d: _has_dsl(d) and as_float(d.dsl.get("attenuation_down")) is not None,
     ),
 )
 
@@ -143,11 +254,18 @@ SENSORS: tuple[SfrSensorDescription, ...] = (
 class SfrOutageDescription(SensorEntityDescription):
     """Capteur de l'historique des coupures."""
 
-    value_fn: Callable[[dict], int | float | datetime | None]
+    value_fn: Callable[[dict[str, Any]], int | float | datetime | None]
 
 
 def _ts(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value) if value else None
+
+
+def _ongoing_duration(stats: dict[str, Any]) -> int:
+    started = _ts(stats.get("ongoing_since"))
+    if started is None:
+        return 0
+    return max(0, round((dt_util.utcnow() - started).total_seconds()))
 
 
 OUTAGE_SENSORS: tuple[SfrOutageDescription, ...] = (
@@ -177,6 +295,15 @@ OUTAGE_SENSORS: tuple[SfrOutageDescription, ...] = (
         suggested_unit_of_measurement=UnitOfTime.MINUTES,
         value_fn=lambda s: s["last_duration"],
     ),
+    SfrOutageDescription(
+        key="ongoing_outage_duration",
+        translation_key="ongoing_outage_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_ongoing_duration,
+    ),
 )
 
 
@@ -204,6 +331,17 @@ class SfrSensor(SfrBoxEntity, SensorEntity):
 
     entity_description: SfrSensorDescription
     _since: datetime | None = None
+
+    @property
+    def options(self) -> list[str] | None:
+        """Options d'un capteur énuméré, en tolérant les valeurs inconnues."""
+        base = self.entity_description.options
+        if base is None:
+            return None
+        value = self.native_value
+        if isinstance(value, str) and value not in base:
+            return [*base, value]
+        return list(base)
 
     @property
     def native_value(self) -> str | int | float | datetime | None:
@@ -235,4 +373,4 @@ class SfrOutageSensor(SfrBoxEntity, SensorEntity):
         if self.entity_description.key != "last_outage":
             return None
         stats = self.coordinator.outages or {}
-        return {"en_cours_depuis": stats.get("ongoing_since")}
+        return {"ongoing_since": stats.get("ongoing_since")}

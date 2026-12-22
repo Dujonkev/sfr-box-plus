@@ -1,0 +1,84 @@
+# Carte « SFR Box Plus – Appareils connectés & coupures » (cartes natives Home Assistant uniquement).
+# Tableau de bord → ✏️ Modifier → + Ajouter une carte → Manuel, puis colle ce YAML.
+# Les entités portent les noms par défaut (appareil « SFR Box ») : adapte-les si tu l'as renommé.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: 📶 Appareils connectés
+    heading_style: title
+    badges:
+      - type: entity
+        entity: sensor.sfr_box_appareils_connectes
+        color: blue
+      - type: entity
+        entity: binary_sensor.sfr_box_internet
+        color: green
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.sfr_box_appareils_wi_fi_24_ghz
+        name: Wi-Fi 2,4 GHz
+        color: cyan
+      - type: tile
+        entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: Wi-Fi 5 GHz
+        color: indigo
+      - type: tile
+        entity: sensor.sfr_box_appareils_ethernet
+        name: Ethernet
+        color: teal
+      - type: tile
+        entity: event.sfr_box_nouvel_appareil
+        name: Dernier nouvel appareil
+        color: purple
+  - type: history-graph
+    title: Évolution des appareils connectés (24 h)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.sfr_box_appareils_connectes
+        name: Total
+      - entity: sensor.sfr_box_appareils_wi_fi_24_ghz
+        name: 2,4 GHz
+      - entity: sensor.sfr_box_appareils_wi_fi_5_ghz
+        name: 5 GHz
+      - entity: sensor.sfr_box_appareils_ethernet
+        name: Ethernet
+  - type: heading
+    heading: 🌐 Coupures internet
+    heading_style: subtitle
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.sfr_box_coupures_internet_aujourd_hui
+        name: Aujourd'hui
+        color: orange
+      - type: tile
+        entity: sensor.sfr_box_coupures_internet_total
+        name: Total
+        color: red
+      - type: tile
+        entity: sensor.sfr_box_duree_de_la_coupure_en_cours
+        name: Coupure en cours
+        color: amber
+      - type: tile
+        entity: sensor.sfr_box_duree_de_la_derniere_coupure
+        name: Dernière durée
+        color: grey
+  - type: entities
+    entities:
+      - entity: sensor.sfr_box_derniere_coupure_internet
+        name: Dernière coupure
+        format: relative
+      - type: button
+        name: Réinitialiser les coupures
+        icon: mdi:history
+        action_name: RÉINITIALISER
+        tap_action:
+          action: perform-action
+          perform_action: sfr_box_plus.reset_outages
+          confirmation:
+            text: Remettre à zéro l'historique des coupures internet ?

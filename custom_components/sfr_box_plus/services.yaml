@@ -1,0 +1,15 @@
+reset_outages:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: sfr_box_plus
+
+forget_known_hosts:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: sfr_box_plus

@@ -27,6 +27,30 @@
       "net_infra": {
         "default": "mdi:router-network"
       },
+      "firmware_version": {
+        "default": "mdi:chip"
+      },
+      "wifi_ssid": {
+        "default": "mdi:wifi-settings"
+      },
+      "wifi_channel": {
+        "default": "mdi:radio-tower"
+      },
+      "voip_status": {
+        "default": "mdi:phone-voip"
+      },
+      "dsl_rate_down": {
+        "default": "mdi:download-network-outline"
+      },
+      "dsl_rate_up": {
+        "default": "mdi:upload-network-outline"
+      },
+      "dsl_noise_down": {
+        "default": "mdi:signal-variant"
+      },
+      "dsl_attenuation_down": {
+        "default": "mdi:sine-wave"
+      },
       "outages_today": {
         "default": "mdi:web-off"
       },
@@ -38,6 +62,9 @@
       },
       "last_outage_duration": {
         "default": "mdi:timer-alert-outline"
+      },
+      "ongoing_outage_duration": {
+        "default": "mdi:timer-sand"
       }
     },
     "switch": {
@@ -47,6 +74,14 @@
           "off": "mdi:wifi-off"
         }
       }
+    }
+  },
+  "services": {
+    "reset_outages": {
+      "service": "mdi:history"
+    },
+    "forget_known_hosts": {
+      "service": "mdi:devices"
     }
   }
 }

@@ -51,13 +51,14 @@ Prérequis : Home Assistant **2025.2 ou ultérieur**. Installation manuelle poss
 | Adresse IP WAN, préfixe IPv6, « connectée depuis » | ✅ | ✅ |
 | Appareils connectés : total, Wi-Fi 2,4 GHz, Wi-Fi 5 GHz, Ethernet | ✅ | ✅ |
 | Suivi de présence (`device_tracker`) de chaque appareil | ✅ | ✅ |
-| Température, tension d'alimentation, dernier démarrage | ✅ | ✅ |
+| Température, tension d'alimentation, version du firmware, dernier démarrage | ✅ | ✅ |
 | Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
-| **Historique des coupures** internet : nombre aujourd'hui / au total, dernière coupure et sa durée | ✅ | ✅ |
+| **Historique des coupures** internet : nombre aujourd'hui / au total, dernière coupure, dernière durée et durée en cours | ✅ | ✅ |
+| Diagnostics optionnels : SSID/canal Wi-Fi, statut ligne VoIP et statistiques xDSL (selon la box) | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
 | Interrupteur **Wi-Fi** (activer / couper, avec SSID et canal) — si la box le permet | — | ✅ |
 
-Tout passe par le réseau local (`local_polling`, toutes les 30 secondes) : aucune
+Tout passe par le réseau local (`local_polling`, toutes les 30 secondes par défaut, configurable de 10 à 300 s) : aucune
 donnée ne sort de chez vous.
 
 ## ⚙️ Configuration
@@ -88,10 +89,18 @@ leur traceur.
 L'option **Suivre tous les appareils** crée un traceur pour chaque équipement du
 réseau ; elle est déconseillée sur un grand réseau.
 
-### Changer l'adresse de la box
+### Changer l'adresse de la box ou appairer plus tard
 
-Si la box change d'adresse IP : **⋮ → Reconfigurer** sur l'intégration. Home Assistant
-vérifie qu'il s'agit bien de la même box (adresse MAC) avant d'enregistrer.
+Si la box change d'adresse IP — ou si vous aviez choisi « Continuer sans appairage » et souhaitez maintenant appairer avec le bouton WPS : **⋮ → Reconfigurer** sur l'intégration. Home Assistant vérifie qu'il s'agit bien de la même box (adresse MAC) avant d'enregistrer.
+
+### Actions (services)
+
+Deux actions sont disponibles dans **Outils de développement → Actions** (et dans vos automatisations / cartes) :
+
+- `sfr_box_plus.reset_outages` : remet à zéro l'historique des coupures internet (compteurs et dernière coupure).
+- `sfr_box_plus.forget_known_hosts` : oublie les anciens appareils mémorisés et repart de la liste des appareils actuellement vus par la box.
+
+Chaque action accepte un champ optionnel `config_entry_id` pour cibler une box précise.
 
 ### Alerte « nouvel appareil »
 
@@ -221,7 +230,9 @@ cards:
 
 </details>
 
-**Autre carte : coupures internet.** État de la connexion, coupures du jour, dernière coupure et sa durée, coupures par jour sur 30 jours et historique de la semaine. YAML : [`examples/carte-coupures.yaml`](examples/carte-coupures.yaml).
+**Autres cartes :**
+- **Coupures internet** : état de la connexion, coupures du jour, dernière coupure et sa durée, coupures par jour sur 30 jours et historique de la semaine. YAML : [`examples/carte-coupures.yaml`](examples/carte-coupures.yaml).
+- **Appareils connectés & coupures** : répartition Wi-Fi 2,4 GHz / 5 GHz / Ethernet, dernier nouvel appareil, graphique 24 h, durée de la coupure en cours et bouton de réinitialisation. YAML : [`examples/carte-appareils-connectes.yaml`](examples/carte-appareils-connectes.yaml).
 
 ## 🤖 Blueprints
 
@@ -232,6 +243,7 @@ cards:
 | 📶 **Appareil parti / revenu** | Notification quand un appareil suivi quitte le réseau ou y revient (PC éteint, imprimante hors ligne, proche qui arrive) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fpresence_appareil.yaml) |
 | 🔄 **Redémarrage auto si internet est coupé** | Redémarre la box après X minutes de coupure, au plus une fois par période choisie, et prévient au retour d'internet (box appairée) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fredemarrage_auto.yaml) |
 | 💡 **Alerte lumineuse quand internet est coupé** | Les lumières clignotent à la coupure et au retour d'internet, utile quand le téléphone n'a plus de réseau (nécessite [Light Sync Plus](https://github.com/Dujonkev/light-sync-plus)) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fcoupure_alerte_lumineuse.yaml) |
+| 🌐 **Changement d'adresse IP WAN** | Notification avec l'ancienne et la nouvelle adresse IP publique quand la box change d'IP | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDujonkev%2Fsfr-box-plus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsfr_box_plus%2Fchangement_ip_wan.yaml) |
 
 Après l'import : **Paramètres → Automatisations et scènes → Blueprints**, puis crée l'automatisation. Fichiers : [`blueprints/automation/sfr_box_plus/`](blueprints/automation/sfr_box_plus/).
 

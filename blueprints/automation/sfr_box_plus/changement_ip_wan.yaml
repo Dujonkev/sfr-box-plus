@@ -1,0 +1,58 @@
+blueprint:
+  name: SFR Box Plus – Changement d'adresse IP WAN
+  description: >-
+    Envoie une notification sur ton téléphone lorsque l'adresse IP publique (WAN)
+    de la box SFR change (utile pour le VPN, l'accès à distance ou le suivi
+    des reconnexions).
+  domain: automation
+  author: Dujonkev
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/changement_ip_wan.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    wan_ip:
+      name: Capteur « Adresse IP WAN »
+      description: Capteur d'adresse IP publique créé par SFR Box Plus.
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: sensor
+    notify_device:
+      name: Téléphone à prévenir
+      description: Appareil de l'application mobile Home Assistant.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    title:
+      name: Titre de la notification
+      default: 🌐 Nouvelle adresse IP WAN
+      selector:
+        text: {}
+
+triggers:
+  - trigger: state
+    entity_id: !input wan_ip
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state.state != trigger.to_state.state }}"
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: !input title
+    message: >-
+      L'adresse IP publique de la box SFR a changé :
+      {{ trigger.from_state.state }} → {{ trigger.to_state.state }}.
+
+mode: queued
+max: 5

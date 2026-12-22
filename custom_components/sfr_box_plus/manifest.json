@@ -9,6 +9,9 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Dujonkev/sfr-box-plus/issues",
+  "loggers": [
+    "custom_components.sfr_box_plus"
+  ],
   "requirements": [],
   "version": "0.4.0"
 }

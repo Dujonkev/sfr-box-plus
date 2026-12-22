@@ -197,6 +197,9 @@
       },
       "ongoing_outage_duration": {
         "name": "Current outage duration"
+      },
+      "availability": {
+        "name": "Internet availability (7 days)"
       }
     },
     "event": {

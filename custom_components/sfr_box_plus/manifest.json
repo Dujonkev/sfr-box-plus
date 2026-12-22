@@ -1,6 +1,7 @@
 {
   "domain": "sfr_box_plus",
   "name": "SFR Box Plus",
+  "after_dependencies": ["frontend", "http"],
   "codeowners": [
     "@Dujonkev"
   ],
@@ -13,5 +14,5 @@
     "custom_components.sfr_box_plus"
   ],
   "requirements": [],
-  "version": "0.5.1"
+  "version": "0.6.0"
 }

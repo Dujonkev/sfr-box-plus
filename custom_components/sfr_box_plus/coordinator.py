@@ -27,6 +27,7 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
+from .outages import MAX_HISTORY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -102,6 +103,8 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
             "last_start": None,
             "last_duration": None,
             "ongoing_since": ongoing,
+            "since": now.isoformat(),
+            "history": [{"start": ongoing, "duration": None, "ongoing": True}] if ongoing else [],
         }
         self._outages_dirty = False
         await self._outage_store.async_save(dict(self.outages))
@@ -160,6 +163,10 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
             }
         stats = self.outages
         now = dt_util.utcnow()
+        # Sauvegardes d'une version antérieure : le suivi détaillé commence maintenant.
+        if "history" not in stats:
+            stats["history"] = []
+            stats["since"] = now.isoformat()
         today = dt_util.now().date().isoformat()
         if stats["day"] != today:
             stats["day"] = today
@@ -171,17 +178,22 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
             stats["today"] += 1
             stats["last_start"] = when.isoformat()
             stats["last_duration"] = None
+            stats["history"].append({"start": when.isoformat(), "duration": None})
+            del stats["history"][:-MAX_HISTORY]
 
         up = data.wan.get("status") == "up"
         uptime = as_int(data.wan.get("uptime"))
         if not up and stats["ongoing_since"] is None:
             stats["ongoing_since"] = now.isoformat()
             _start(now)
+            stats["history"][-1]["ongoing"] = True
             changed = True
         elif up and stats["ongoing_since"] is not None:
             started = dt_util.parse_datetime(stats["ongoing_since"])
             stats["last_duration"] = round((now - started).total_seconds()) if started else None
             stats["ongoing_since"] = None
+            if stats["history"] and stats["history"][-1].pop("ongoing", False):
+                stats["history"][-1]["duration"] = stats["last_duration"]
             changed = True
         elif (
             up

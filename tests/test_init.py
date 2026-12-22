@@ -418,17 +418,16 @@ async def test_remove_device_and_cleanup_stores(
             config_entry_id=config_entry.entry_id,
             connections={(dr.CONNECTION_NETWORK_MAC, mac)},
         )
-    box_device = dev_reg.async_get_device(identifiers={(DOMAIN, config_entry.unique_id)})
-    assert box_device is not None
+    devices = dr.async_entries_for_config_entry(dev_reg, config_entry.entry_id)
+
+    def _by_mac(mac: str) -> dr.DeviceEntry:
+        return next(d for d in devices if (dr.CONNECTION_NETWORK_MAC, mac) in d.connections)
+
+    box_device = next(d for d in devices if (DOMAIN, config_entry.unique_id) in d.identifiers)
     assert not await async_remove_config_entry_device(hass, config_entry, box_device)
 
-    online_dev = dev_reg.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:01")}
-    )
-    offline_dev = dev_reg.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:04")}
-    )
-    assert online_dev is not None and offline_dev is not None
+    online_dev = _by_mac("aa:bb:cc:00:00:01")
+    offline_dev = _by_mac("aa:bb:cc:00:00:04")
     assert not await async_remove_config_entry_device(hass, config_entry, online_dev)
     assert await async_remove_config_entry_device(hass, config_entry, offline_dev)
 

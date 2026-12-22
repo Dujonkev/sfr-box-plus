@@ -7,12 +7,18 @@ demandent un jeton, obtenu ici par appui sur le bouton WPS de la box :
 1. ``auth.getToken`` renvoie un jeton et la méthode autorisée (``button``) ;
 2. ``auth.checkToken`` attend (environ 30 s par appel) que l'on appuie sur le
    bouton : erreur 203 tant que ce n'est pas fait, ``stat="ok"`` ensuite.
+
+Certaines box (NB6, NB6V…) ne proposent pas le bouton : le jeton se valide
+alors avec l'identifiant et le mot de passe de l'interface web, envoyés
+sous forme d'empreinte HMAC-SHA256 (``auth.checkToken`` avec ``hash``).
 """
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+import hashlib
+import hmac
 import logging
 import re
 import time
@@ -28,7 +34,7 @@ TIMEOUT = aiohttp.ClientTimeout(total=15)
 # auth.checkToken bloque environ 30 s en attendant l'appui sur le bouton.
 CHECK_TOKEN_TIMEOUT = aiohttp.ClientTimeout(total=45)
 BUTTON_POLL_DELAY = 1.0
-_TOKEN_PARAM_RE = re.compile(r"([?&]token=)[^&\s,'\"]+", re.IGNORECASE)
+_TOKEN_PARAM_RE = re.compile(r"([?&](?:token|hash)=)[^&\s,'\"]+", re.IGNORECASE)
 
 ERR_AUTH_NEEDED = "115"
 ERR_INVALID_TOKEN = "201"
@@ -46,6 +52,20 @@ class SfrBoxAuthError(SfrBoxError):
 
 class SfrBoxButtonNotPushed(SfrBoxError):
     """Le bouton de la box n'a pas (encore) été pressé."""
+
+
+class SfrBoxButtonNotAllowed(SfrBoxError):
+    """La box n'autorise pas l'appairage par bouton (identifiant et mot de passe)."""
+
+
+def auth_hash(token: str, username: str, password: str) -> str:
+    """Empreinte attendue par ``auth.checkToken`` pour l'authentification par mot de passe."""
+
+    def _hash(value: str) -> str:
+        digest = hashlib.sha256(value.encode()).hexdigest().encode()
+        return hmac.new(token.encode(), digest, hashlib.sha256).hexdigest()
+
+    return _hash(username) + _hash(password)
 
 
 class SfrBoxApiError(SfrBoxError):
@@ -253,6 +273,17 @@ class SfrBoxClient:
         if auth is None or not auth.get("token"):
             raise SfrBoxError("auth.getToken : pas de jeton")
         return auth.get("token", ""), auth.get("method", "")
+
+    async def login(self, username: str, password: str) -> str:
+        """Valide un nouveau jeton avec l'identifiant et le mot de passe de la box."""
+        # On essaie même si la box annonce une autre méthode : elle répondra par une erreur.
+        token, _methods = await self.request_token()
+        root = await self._call(
+            "auth.checkToken", token=token, hash=auth_hash(token, username, password)
+        )
+        auth = root.find("auth")
+        self.token = (auth.get("token") if auth is not None else None) or token
+        return self.token
 
     async def wait_for_button(self, token: str, max_wait: float = 120) -> str:
         """Attend l'appui sur le bouton de la box et renvoie le jeton validé.

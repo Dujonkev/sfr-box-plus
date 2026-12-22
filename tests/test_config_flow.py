@@ -11,6 +11,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
+from custom_components.sfr_box_plus.api import SfrBoxAuthError
 from custom_components.sfr_box_plus.const import CONF_TOKEN, DOMAIN
 
 from .conftest import BOX_MAC, HOST, TOKEN, URL, mock_box
@@ -170,6 +171,10 @@ async def test_reconfigure_pair_wps(
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"host": HOST, "pair_wps": True}
         )
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "pair"}
+        )
         if result["type"] is FlowResultType.SHOW_PROGRESS:
             await hass.async_block_till_done()
             result = await hass.config_entries.flow.async_configure(result["flow_id"])
@@ -201,3 +206,64 @@ async def test_reconfigure_wrong_box(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_box"
+
+
+async def test_pair_with_password(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Box sans bouton (NB6…) : appairage avec l'identifiant et le mot de passe."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "pair_password"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "pair_password"
+    with patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "admin", "password": "secret"}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {"host": HOST, CONF_TOKEN: TOKEN}
+    check = [
+        call
+        for call in aioclient_mock.mock_calls
+        if call[1].query.get("method") == "auth.checkToken"
+    ]
+    assert check and len(check[-1][1].query["hash"]) == 128
+    assert "secret" not in str(result["data"])
+
+
+async def test_pair_with_wrong_password(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Mot de passe refusé : le formulaire réapparaît avec une erreur."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "pair_password"}
+    )
+    with patch(
+        "custom_components.sfr_box_plus.config_flow.SfrBoxClient.login",
+        side_effect=SfrBoxAuthError("204"),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "admin", "password": "faux"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_button_not_allowed_offers_password(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Box qui refuse le bouton : l'échec propose le mot de passe."""
+    mock_box(aioclient_mock)
+    result = await _start(hass)
+    with patch(
+        "custom_components.sfr_box_plus.config_flow.SfrBoxClient.request_token",
+        return_value=("tok", "passwd"),
+    ):
+        result = await _pair(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "pair_failed"
+    assert "pair_password" in result["menu_options"]
+    assert result["description_placeholders"]["reason"] == "button_not_allowed"

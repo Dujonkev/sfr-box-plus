@@ -54,6 +54,7 @@ Prérequis : Home Assistant **2025.2 ou ultérieur**. Installation manuelle poss
 | Température, tension d'alimentation, version du firmware, dernier démarrage | ✅ | ✅ |
 | Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
 | **Historique des coupures** internet : nombre aujourd'hui / au total, dernière coupure, dernière durée et durée en cours | ✅ | ✅ |
+| **Disponibilité internet** sur 7 jours (%), dernières coupures en attribut | ✅ | ✅ |
 | Diagnostics optionnels : SSID/canal Wi-Fi, statut ligne VoIP et statistiques xDSL (selon la box) | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
 | Interrupteur **Wi-Fi** (activer / couper, avec SSID et canal) — si la box le permet | — | ✅ |
@@ -124,6 +125,20 @@ actions:
 ```
 
 Le même événement est aussi émis sur le bus sous le nom `sfr_box_plus_new_device`.
+
+## 🃏 Carte dédiée (`custom:sfr-box-plus-card`)
+
+<p align="center"><img src="docs/carte.png" alt="Carte SFR Box Plus, thèmes clair et sombre" width="720"></p>
+
+État d'internet, **disponibilité sur 7 jours**, appareils par réseau, dernières coupures et bouton Wi-Fi (avec confirmation). L'adresse IP reste masquée ; ajoute `show_ip: true` pour l'afficher.
+
+La carte est fournie et chargée automatiquement par l'intégration. Tableau de bord → **Modifier** → **+ Ajouter une carte** → cherche « SFR Box Plus », ou en YAML :
+
+```yaml
+type: custom:sfr-box-plus-card
+```
+
+Elle retrouve les entités toute seule. Avec plusieurs appareils, choisis le bon dans l'éditeur de la carte.
 
 ## 🎨 Carte prête à l'emploi
 

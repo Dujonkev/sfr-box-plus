@@ -24,6 +24,7 @@ from .const import (
     SERVICE_RESET_OUTAGES,
 )
 from .coordinator import SfrBoxCoordinator, known_hosts_key, outages_key
+from .frontend import async_register_card
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -67,7 +68,8 @@ def _resolve_coordinators(hass: HomeAssistant, entry_id: str | None) -> list[Sfr
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Enregistre les actions de l'intégration."""
+    """Enregistre les actions et la carte de l'intégration."""
+    await async_register_card(hass)
 
     async def _handle_reset_outages(call: ServiceCall) -> None:
         for coordinator in _resolve_coordinators(hass, call.data.get(ATTR_CONFIG_ENTRY_ID)):

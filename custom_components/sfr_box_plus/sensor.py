@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS,
     EntityCategory,
     UnitOfDataRate,
@@ -28,6 +29,7 @@ from homeassistant.util import dt as dt_util
 from . import SfrBoxConfigEntry
 from .api import BoxData, as_float, as_int
 from .entity import SfrBoxEntity
+from .outages import availability
 
 PARALLEL_UPDATES = 0
 
@@ -304,6 +306,14 @@ OUTAGE_SENSORS: tuple[SfrOutageDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=_ongoing_duration,
     ),
+    SfrOutageDescription(
+        key="availability",
+        translation_key="availability",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda s: availability(s, dt_util.utcnow()),
+    ),
 )
 
 
@@ -361,6 +371,8 @@ class SfrSensor(SfrBoxEntity, SensorEntity):
 class SfrOutageSensor(SfrBoxEntity, SensorEntity):
     """Historique des coupures internet."""
 
+    _unrecorded_attributes = frozenset({"outages"})
+
     entity_description: SfrOutageDescription
 
     @property
@@ -369,7 +381,14 @@ class SfrOutageSensor(SfrBoxEntity, SensorEntity):
         return self.entity_description.value_fn(stats) if stats else None
 
     @property
-    def extra_state_attributes(self) -> dict[str, str | None] | None:
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.key == "availability":
+            stats = self.coordinator.outages or {}
+            # Les plus récentes d'abord, pour la carte et les modèles.
+            return {
+                "since": stats.get("since"),
+                "outages": list(reversed(stats.get("history", [])))[:10],
+            }
         if self.entity_description.key != "last_outage":
             return None
         stats = self.coordinator.outages or {}

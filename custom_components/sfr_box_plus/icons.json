@@ -65,6 +65,9 @@
       },
       "ongoing_outage_duration": {
         "default": "mdi:timer-sand"
+      },
+      "availability": {
+        "default": "mdi:check-network-outline"
       }
     },
     "switch": {

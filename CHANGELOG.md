@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.6.0
+
+- **Carte Lovelace dédiée `custom:sfr-box-plus-card`**, chargée automatiquement : état d'internet, disponibilité, appareils par réseau, dernières coupures et Wi-Fi.
+- **Nouveau capteur « Disponibilité internet »** : pourcentage de temps en ligne sur 7 jours, avec la liste des dernières coupures en attribut.
+- Le bouton Wi-Fi de la carte demande une confirmation avant de couper.
+
 ## 0.5.1
 
 - **Appairage par identifiant et mot de passe** de l'interface web de la box, pour les box qui ne proposent pas le bouton WPS (NB6, NB6V, NB6VAC « box Red »…). Disponible à l'ajout, dans « Reconfigurer » et quand l'appairage par bouton échoue. Le mot de passe sert seulement à obtenir le jeton : il n'est pas enregistré.

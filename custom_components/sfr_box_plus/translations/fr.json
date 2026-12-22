@@ -197,6 +197,9 @@
       },
       "ongoing_outage_duration": {
         "name": "Durée de la coupure en cours"
+      },
+      "availability": {
+        "name": "Disponibilité internet (7 jours)"
       }
     },
     "event": {

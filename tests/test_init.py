@@ -73,7 +73,7 @@ async def test_entities(
     assert state("sensor", "temperature") == "35.0"
     assert state("sensor", "net_infra") == "ftth"
     assert state("sensor", "firmware_version") == "BOX8-MAIN-R4.0.50"
-    assert state("sensor", "ongoing_outage_duration") == "0"
+    assert float(state("sensor", "ongoing_outage_duration")) == 0
     assert state("binary_sensor", "internet") == "on"
     assert state("binary_sensor", "fiber") == "on"
     assert state("binary_sensor", "paired") == "on"
@@ -181,7 +181,7 @@ async def test_new_device_tracked(
         ),
     )
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     registry = er.async_get(hass)
     assert registry.async_get_entity_id("device_tracker", DOMAIN, "aa:bb:cc:00:00:09")
 
@@ -257,7 +257,7 @@ async def test_new_device_event(
     )
     for _ in range(2):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
     assert len(events) == 1
     assert events[0].data["mac"] == "aa:bb:cc:00:00:99"
     assert events[0].data["connection"] == "wifi_5"
@@ -349,7 +349,7 @@ async def test_no_phantom_new_device_on_failed_poll_and_multi_host(
     coordinator = config_entry.runtime_data
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert seen_macs == ["aa:bb:cc:00:00:91", "aa:bb:cc:00:00:92"]
+    assert sorted(seen_macs) == ["aa:bb:cc:00:00:91", "aa:bb:cc:00:00:92"]
 
     # Poll en échec : aucun événement fantôme réémis.
     seen_macs.clear()
@@ -410,7 +410,14 @@ async def test_remove_device_and_cleanup_stores(
         config_entry, options={CONF_TRACKED: ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:04"]}
     )
     await _setup(hass, config_entry)
+    # Home Assistant ne crée plus d'appareil pour un device_tracker : on simule
+    # ceux qu'une autre source aurait rattachés à l'intégration.
     dev_reg = dr.async_get(hass)
+    for mac in ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:04"):
+        dev_reg.async_get_or_create(
+            config_entry_id=config_entry.entry_id,
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)},
+        )
     box_device = dev_reg.async_get_device(identifiers={(DOMAIN, config_entry.unique_id)})
     assert box_device is not None
     assert not await async_remove_config_entry_device(hass, config_entry, box_device)

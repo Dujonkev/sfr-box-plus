@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.5.1
+
+- **Appairage par identifiant et mot de passe** de l'interface web de la box, pour les box qui ne proposent pas le bouton WPS (NB6, NB6V, NB6VAC « box Red »…). Disponible à l'ajout, dans « Reconfigurer » et quand l'appairage par bouton échoue. Le mot de passe sert seulement à obtenir le jeton : il n'est pas enregistré.
+- Message clair quand la box refuse l'appairage par bouton, au lieu de « impossible de joindre la box ».
+- Diagnostics : nombre d'appareils en ligne par interface brute de la box (`wlan0`, `wlan1`, `lan1`…), pour corriger la répartition Wi-Fi 2,4 / 5 GHz sur les modèles qui nomment leurs interfaces autrement.
+
 ## 0.5.0
 
 - **Nouveaux capteurs** : version du firmware, durée de la coupure en cours, SSID et canal Wi-Fi, et capteurs de diagnostic VoIP et xDSL (désactivés par défaut).

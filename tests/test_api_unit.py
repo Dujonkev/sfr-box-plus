@@ -211,3 +211,21 @@ async def test_fetch_parallel_and_dsl_only_when_non_ftth() -> None:
     assert vdsl_data.dsl["rate_down"] == "25000"
     assert sfr_api.as_float(vdsl_data.dsl["noise_down"]) == 6.2
     assert sfr_api.as_float("invalid") is None
+
+
+def test_auth_hash_matches_sfr_algorithm() -> None:
+    """Empreinte HMAC-SHA256(jeton, SHA256(valeur)) de l'identifiant puis du mot de passe."""
+    import hashlib
+    import hmac
+
+    from custom_components.sfr_box_plus.api import auth_hash
+
+    token = "43f6168e635b9a90774cc4d3212d5703c11c9302"
+    expected = "".join(
+        hmac.new(
+            token.encode(), hashlib.sha256(v.encode()).hexdigest().encode(), hashlib.sha256
+        ).hexdigest()
+        for v in ("admin", "password")
+    )
+    assert auth_hash(token, "admin", "password") == expected
+    assert len(expected) == 128

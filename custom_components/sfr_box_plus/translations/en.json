@@ -13,18 +13,20 @@
       },
       "pair_menu": {
         "title": "Pairing",
-        "description": "Pair Home Assistant with the box by pressing its WPS button. Pairing unlocks rebooting the box and the Wi-Fi switch; without it you still get the sensors and connected-device tracking.",
+        "description": "Pair Home Assistant with the box by pressing its WPS button, or with the username and password of its web interface if your box has no button pairing. Pairing unlocks rebooting the box and the Wi-Fi switch; without it you still get the sensors and connected-device tracking.",
         "menu_options": {
           "pair": "Pair with the WPS button",
-          "skip": "Continue without pairing"
+          "skip": "Continue without pairing",
+          "pair_password": "Pair with the box username and password"
         }
       },
       "pair_failed": {
         "title": "Pairing failed",
-        "description": "The box did not detect a WPS button press ({reason}). You can try again.",
+        "description": "The box did not validate button pairing ({reason}). Try again, or use the box username and password.",
         "menu_options": {
           "pair": "Try again",
-          "skip": "Continue without pairing"
+          "skip": "Continue without pairing",
+          "pair_password": "Use the box username and password"
         }
       },
       "reauth_confirm": {
@@ -36,11 +38,23 @@
         "description": "Update your SFR box address (the box itself must stay the same) or pair it with the WPS button.",
         "data": {
           "host": "Box address",
-          "pair_wps": "Pair with the WPS button"
+          "pair_wps": "Pair the box (WPS button or password)"
         },
         "data_description": {
           "host": "IP address or hostname of the box on your local network.",
-          "pair_wps": "Enable to pair (or re-pair) the box using its WPS button and unlock reboot and Wi-Fi control."
+          "pair_wps": "Tick to pair (or re-pair) the box and unlock reboot and the Wi-Fi switch."
+        }
+      },
+      "pair_password": {
+        "title": "Password pairing",
+        "description": "Some boxes (NB6, NB6V…) do not offer the WPS button. Enter the username and password of the box web interface (http://192.168.1.1, username \"admin\" by default). The password is only used to obtain the token: it is not stored.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Username of the box web interface, \"admin\" by default.",
+          "password": "Password of the box web interface (often the key printed under the box if you never changed it)."
         }
       }
     },
@@ -50,7 +64,8 @@
     "error": {
       "cannot_connect": "Cannot reach the box at this address.",
       "not_sfr_box": "This device does not respond like an SFR box.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "invalid_auth": "Username or password rejected by the box."
     },
     "abort": {
       "already_configured": "This box is already configured.",

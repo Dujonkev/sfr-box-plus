@@ -17,7 +17,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -28,9 +28,12 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
-from .api import SfrBoxClient, SfrBoxError
+from .api import SfrBoxAuthError, SfrBoxButtonNotAllowed, SfrBoxClient, SfrBoxError
 from .const import (
     BUTTON_TIMEOUT,
     CONF_SCAN_INTERVAL,
@@ -109,13 +112,15 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Appairer maintenant (fonctions avancées) ou plus tard."""
-        return self.async_show_menu(step_id="pair_menu", menu_options=["pair", "skip"])
+        return self.async_show_menu(
+            step_id="pair_menu", menu_options=["pair", "pair_password", "skip"]
+        )
 
     async def _async_wait_button(self) -> str:
         client = self._client()
         token, methods = await client.request_token()
         if methods and "button" not in methods and methods != "all":
-            raise SfrBoxError(f"Appairage par bouton non proposé ({methods})")
+            raise SfrBoxButtonNotAllowed(methods)
         return await client.wait_for_button(token, BUTTON_TIMEOUT)
 
     async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -139,6 +144,9 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         except asyncio.CancelledError:
             self._pair_error = "cancelled"
             return self.async_show_progress_done(next_step_id="pair_failed")
+        except SfrBoxButtonNotAllowed:
+            self._pair_error = "button_not_allowed"
+            return self.async_show_progress_done(next_step_id="pair_failed")
         except SfrBoxError:
             _LOGGER.debug("Appairage avec la box SFR impossible", exc_info=True)
             self._pair_error = "cannot_connect"
@@ -154,11 +162,47 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Bouton non pressé à temps : réessayer ou continuer sans appairage."""
         self._cancel_pair_task()
-        options = ["pair"] if self.source == SOURCE_REAUTH else ["pair", "skip"]
+        options = ["pair", "pair_password"]
+        if self.source != SOURCE_REAUTH:
+            options.append("skip")
         return self.async_show_menu(
             step_id="pair_failed",
             menu_options=options,
             description_placeholders={"reason": self._pair_error or "timeout"},
+        )
+
+    async def async_step_pair_password(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Appairage avec l'identifiant et le mot de passe de l'interface de la box."""
+        self._cancel_pair_task()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._token = await self._client().login(
+                    user_input[CONF_USERNAME].strip(), user_input[CONF_PASSWORD]
+                )
+            except SfrBoxAuthError:
+                errors["base"] = "invalid_auth"
+            except SfrBoxError:
+                _LOGGER.debug("Appairage par mot de passe impossible", exc_info=True)
+                errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Erreur inattendue lors de l'appairage par mot de passe")
+                errors["base"] = "unknown"
+            else:
+                return await self.async_step_finish()
+        return self.async_show_form(
+            step_id="pair_password",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_USERNAME, default="admin"): str,
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
         )
 
     async def async_step_skip(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -211,7 +255,10 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self.async_set_unique_id(mac)
                     self._abort_if_unique_id_mismatch(reason="wrong_box")
                     if user_input.get(CONF_PAIR_WPS):
-                        return await self.async_step_pair()
+                        return self.async_show_menu(
+                            step_id="pair_menu",
+                            menu_options=["pair", "pair_password", "skip"],
+                        )
                     return self.async_update_reload_and_abort(
                         entry, data_updates={CONF_HOST: self._host}
                     )

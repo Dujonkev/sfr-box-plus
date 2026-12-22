@@ -13,18 +13,20 @@
       },
       "pair_menu": {
         "title": "Appairage",
-        "description": "Appairez Home Assistant avec la box en appuyant sur son bouton WPS. L'appairage débloque le redémarrage de la box et l'interrupteur Wi-Fi ; sans lui, vous aurez quand même les capteurs et le suivi des appareils connectés.",
+        "description": "Appairez Home Assistant avec la box en appuyant sur son bouton WPS, ou avec l'identifiant et le mot de passe de son interface web si votre box ne propose pas le bouton. L'appairage débloque le redémarrage de la box et l'interrupteur Wi-Fi ; sans lui, vous aurez quand même les capteurs et le suivi des appareils connectés.",
         "menu_options": {
           "pair": "Appairer avec le bouton WPS",
-          "skip": "Continuer sans appairage"
+          "skip": "Continuer sans appairage",
+          "pair_password": "Appairer avec l'identifiant et le mot de passe de la box"
         }
       },
       "pair_failed": {
         "title": "Appairage non abouti",
-        "description": "La box n'a pas détecté d'appui sur le bouton WPS ({reason}). Vous pouvez réessayer.",
+        "description": "La box n'a pas validé l'appairage par bouton ({reason}). Réessayez, ou utilisez l'identifiant et le mot de passe de la box.",
         "menu_options": {
           "pair": "Réessayer",
-          "skip": "Continuer sans appairage"
+          "skip": "Continuer sans appairage",
+          "pair_password": "Utiliser l'identifiant et le mot de passe de la box"
         }
       },
       "reauth_confirm": {
@@ -36,11 +38,23 @@
         "description": "Modifiez l'adresse de votre box SFR (il doit s'agir de la même box) ou appairez-la avec le bouton WPS.",
         "data": {
           "host": "Adresse de la box",
-          "pair_wps": "Appairer avec le bouton WPS"
+          "pair_wps": "Appairer la box (bouton WPS ou mot de passe)"
         },
         "data_description": {
           "host": "Adresse IP ou nom de la box sur votre réseau local.",
-          "pair_wps": "Cochez pour appairer (ou réappairer) la box via son bouton WPS et débloquer le redémarrage et l'interrupteur Wi-Fi."
+          "pair_wps": "Cochez pour appairer (ou réappairer) la box et débloquer le redémarrage et l'interrupteur Wi-Fi."
+        }
+      },
+      "pair_password": {
+        "title": "Appairage par mot de passe",
+        "description": "Certaines box (NB6, NB6V…) ne proposent pas le bouton WPS. Saisissez l'identifiant et le mot de passe de l'interface web de la box (http://192.168.1.1 → identifiant « admin » par défaut). Le mot de passe sert uniquement à obtenir le jeton : il n'est pas enregistré.",
+        "data": {
+          "username": "Identifiant",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "username": "Identifiant de l'interface web de la box, « admin » par défaut.",
+          "password": "Mot de passe de l'interface web de la box (souvent la clé imprimée sous la box si vous ne l'avez pas changé)."
         }
       }
     },
@@ -50,7 +64,8 @@
     "error": {
       "cannot_connect": "Impossible de joindre la box à cette adresse.",
       "not_sfr_box": "Cet appareil ne répond pas comme une box SFR.",
-      "unknown": "Erreur inattendue."
+      "unknown": "Erreur inattendue.",
+      "invalid_auth": "Identifiant ou mot de passe refusé par la box."
     },
     "abort": {
       "already_configured": "Cette box est déjà configurée.",

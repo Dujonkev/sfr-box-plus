@@ -56,6 +56,12 @@ async def async_get_config_entry_diagnostics(
                 c: sum(h.connection == c for h in hosts)
                 for c in ("wifi_2_4", "wifi_5", "ethernet", "unknown")
             },
+            # Interfaces brutes de la box (wlan0, wlan1, lan1…) des appareils en ligne :
+            # sert à vérifier la répartition 2,4 / 5 GHz selon le modèle de box.
+            "online_by_iface": {
+                iface: sum(h.online and h.iface == iface for h in hosts)
+                for iface in sorted({h.iface for h in hosts})
+            },
             "sample_fields": sorted(asdict(hosts[0])) if hosts else [],
         },
     }

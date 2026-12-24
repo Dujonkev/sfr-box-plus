@@ -114,20 +114,34 @@ async def test_rates(
     assert float(_state(hass, config_entry, "upload_rate")) == pytest.approx(1)
     assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.025)
 
+    # Une lecture ratée ne se voit pas, et rien n'est perdu.
     gateway.broken = True
     await _wait(hass, freezer, 20)
+    assert float(_state(hass, config_entry, "download_rate")) == pytest.approx(10)
+    gateway.broken = False
+    gateway.received += 10_000_000
+    await _wait(hass, freezer, 20)
+    assert float(_state(hass, config_entry, "download_rate")) == pytest.approx(2)
+    assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.035)
+
+    # Longue panne, et la box n'est plus annoncée en UPnP.
+    gateway.broken = True
+    gateway.location = "http://192.168.1.250:5000/desc.xml"
+    for _ in range(4):
+        await _wait(hass, freezer, 20)
     assert _state(hass, config_entry, "download_rate") == STATE_UNAVAILABLE
     # Compteurs repartis de zéro : aucun faux pic de 4 Go.
     gateway.broken = False
     gateway.received = gateway.sent = 10
     await _wait(hass, freezer, 20)
     assert _state(hass, config_entry, "download_rate") == STATE_UNKNOWN
-    assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.025)
+    assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.035)
 
     # Le cumul survit au rechargement.
+    gateway.location = LOCATION
     assert await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
-    assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.025)
+    assert float(_state(hass, config_entry, "data_received")) == pytest.approx(0.035)
 
 
 async def test_box_seen_later(

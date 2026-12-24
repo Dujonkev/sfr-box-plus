@@ -200,6 +200,18 @@
       },
       "availability": {
         "name": "Disponibilité internet (7 jours)"
+      },
+      "download_rate": {
+        "name": "Débit descendant utilisé"
+      },
+      "upload_rate": {
+        "name": "Débit montant utilisé"
+      },
+      "data_received": {
+        "name": "Données reçues"
+      },
+      "data_sent": {
+        "name": "Données envoyées"
       }
     },
     "event": {

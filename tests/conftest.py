@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from homeassistant.core import HomeAssistant
 
 from custom_components.sfr_box_plus.const import CONF_TOKEN, DOMAIN
 
@@ -95,6 +100,17 @@ def mock_box(
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Active les intégrations personnalisées."""
+
+
+@pytest.fixture(autouse=True)
+def no_ssdp(hass: HomeAssistant) -> Iterator[None]:
+    """Pas de vraie recherche UPnP sur le réseau pendant les tests."""
+    hass.config.components.add("ssdp")
+    with patch(
+        "custom_components.sfr_box_plus.traffic.ssdp.async_get_discovery_info_by_st",
+        AsyncMock(return_value=[]),
+    ):
+        yield
 
 
 @pytest.fixture

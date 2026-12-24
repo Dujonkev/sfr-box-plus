@@ -6,6 +6,7 @@
     "@Dujonkev"
   ],
   "config_flow": true,
+  "dependencies": ["ssdp"],
   "documentation": "https://github.com/Dujonkev/sfr-box-plus",
   "integration_type": "hub",
   "iot_class": "local_polling",
@@ -14,5 +15,5 @@
     "custom_components.sfr_box_plus"
   ],
   "requirements": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

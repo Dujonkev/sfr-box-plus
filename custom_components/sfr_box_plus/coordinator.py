@@ -28,6 +28,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 from .outages import MAX_HISTORY
+from .traffic import TrafficCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +57,8 @@ class SfrBoxCoordinator(DataUpdateCoordinator[BoxData]):
             entry.data[CONF_HOST],
             entry.data.get(CONF_TOKEN),
         )
+        # Débit internet utilisé (UPnP), relevé à part : son absence ne gêne rien.
+        self.traffic = TrafficCoordinator(hass, entry, self.client.base_url)
         # Options au chargement : sert à ne recharger que si elles changent.
         self.options_snapshot: dict[str, Any] = dict(entry.options)
         # Appareils déjà vus par la box (conservés entre les redémarrages).

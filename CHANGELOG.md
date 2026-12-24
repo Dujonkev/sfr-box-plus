@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.7.0
+
+- **Débit internet utilisé** : deux capteurs, en réception et en envoi, relevés toutes les 15 secondes. Une idée de SoG, sur le forum HACF.
+- **Données reçues et envoyées** : cumul en Go, gardé après un redémarrage et utilisable dans les statistiques de Home Assistant.
+- **Carte** : le débit s'affiche à côté des coupures et de la température.
+- Ces chiffres viennent des compteurs **UPnP** de la box. Si elle ne répond pas en UPnP, les capteurs ne sont pas créés et le reste marche comme avant.
+
 ## 0.6.0
 
 - **Carte Lovelace dédiée `custom:sfr-box-plus-card`**, chargée automatiquement : état d'internet, disponibilité, appareils par réseau, dernières coupures et Wi-Fi.

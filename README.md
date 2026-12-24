@@ -55,6 +55,7 @@ Prérequis : Home Assistant **2025.2 ou ultérieur**. Installation manuelle poss
 | Événement **Nouvel appareil** (équipement jamais vu sur le réseau) | ✅ | ✅ |
 | **Historique des coupures** internet : nombre aujourd'hui / au total, dernière coupure, dernière durée et durée en cours | ✅ | ✅ |
 | **Disponibilité internet** sur 7 jours (%), dernières coupures en attribut | ✅ | ✅ |
+| **Débit internet utilisé** (réception et envoi) et **données échangées** en Go, si l'UPnP est actif sur la box | ✅ | ✅ |
 | Diagnostics optionnels : SSID/canal Wi-Fi, statut ligne VoIP et statistiques xDSL (selon la box) | ✅ | ✅ |
 | Bouton **Redémarrer la box** | — | ✅ |
 | Interrupteur **Wi-Fi** (activer / couper, avec SSID et canal) — si la box le permet | — | ✅ |
@@ -271,6 +272,8 @@ Après l'import : **Paramètres → Automatisations et scènes → Blueprints**,
 - Seule la méthode d'authentification **par bouton** est acceptée par la Box 8 : la
   connexion par mot de passe de l'API historique est refusée par la box.
 
+- Le **débit utilisé** est lu dans les compteurs UPnP de la box, pas dans l'API SFR. Les capteurs manquent ? Vérifie que l'UPnP est activé dans l'interface de la box. Ils mesurent tout le trafic internet de la maison, pas celui d'un appareil, et ce n'est pas un test de débit.
+
 **Signaler un problème** : **Paramètres → Appareils et services → SFR Box Plus → ⋮ → Télécharger les diagnostics** :
 le jeton, les adresses MAC et IP et le numéro de série sont masqués. Joins ce fichier à une [issue](https://github.com/Dujonkev/sfr-box-plus/issues).
 
@@ -297,7 +300,7 @@ Projet personnel, non affilié à SFR ni à Altice. « SFR » est une marque de 
 (France) internet boxes, tested on the SFR Box 8. Compared to the core SFR Box
 integration it adds **presence tracking for the connected devices you choose**, device counts
 per connection type (Wi-Fi 2.4 GHz / 5 GHz / Ethernet), WAN/IPv6/fiber status,
-temperature and uptime sensors, a **new device** event (fires when a never-seen
+temperature and uptime sensors, **internet traffic** (current speed and data used, read over UPnP), a **new device** event (fires when a never-seen
 device joins the network) and a **reboot button**. The box address can be changed
 later with *Reconfigure*.
 

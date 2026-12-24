@@ -68,6 +68,18 @@
       },
       "availability": {
         "default": "mdi:check-network-outline"
+      },
+      "download_rate": {
+        "default": "mdi:download-network"
+      },
+      "upload_rate": {
+        "default": "mdi:upload-network"
+      },
+      "data_received": {
+        "default": "mdi:tray-arrow-down"
+      },
+      "data_sent": {
+        "default": "mdi:tray-arrow-up"
       }
     },
     "switch": {

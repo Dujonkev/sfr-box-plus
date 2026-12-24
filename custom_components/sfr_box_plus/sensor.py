@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -19,17 +20,21 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfDataRate,
     UnitOfElectricPotential,
+    UnitOfInformation,
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import SfrBoxConfigEntry
 from .api import BoxData, as_float, as_int
+from .coordinator import SfrBoxCoordinator
 from .entity import SfrBoxEntity
 from .outages import availability
+from .traffic import Traffic, TrafficCoordinator
 
 PARALLEL_UPDATES = 0
 
@@ -317,6 +322,48 @@ OUTAGE_SENSORS: tuple[SfrOutageDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class SfrTrafficDescription(SensorEntityDescription):
+    """Capteur du trafic internet."""
+
+    value_fn: Callable[[Traffic], float | int | None]
+
+
+RATE_SENSORS: tuple[SfrTrafficDescription, ...] = tuple(
+    SfrTrafficDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.DATA_RATE,
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.MEGABITS_PER_SECOND,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=value_fn,
+    )
+    for key, value_fn in (
+        ("download_rate", lambda t: t.download),
+        ("upload_rate", lambda t: t.upload),
+    )
+)
+
+TOTAL_SENSORS: tuple[SfrTrafficDescription, ...] = tuple(
+    SfrTrafficDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=value_fn,
+    )
+    for key, value_fn in (
+        ("data_received", lambda t: t.received),
+        ("data_sent", lambda t: t.sent),
+    )
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SfrBoxConfigEntry,
@@ -334,6 +381,26 @@ async def async_setup_entry(
             *(SfrOutageSensor(coordinator, description) for description in OUTAGE_SENSORS),
         ]
     )
+
+    traffic = coordinator.traffic
+    added = False
+
+    @callback
+    def _add_traffic() -> None:
+        # La box répond en UPnP quelques secondes après le démarrage, ou jamais.
+        nonlocal added
+        if added or traffic.data is None:
+            return
+        added = True
+        async_add_entities(
+            [
+                *(SfrRateSensor(coordinator, description) for description in RATE_SENSORS),
+                *(SfrTotalSensor(coordinator, description) for description in TOTAL_SENSORS),
+            ]
+        )
+
+    entry.async_on_unload(traffic.async_add_listener(_add_traffic))
+    _add_traffic()
 
 
 class SfrSensor(SfrBoxEntity, SensorEntity):
@@ -393,3 +460,46 @@ class SfrOutageSensor(SfrBoxEntity, SensorEntity):
             return None
         stats = self.coordinator.outages or {}
         return {"ongoing_since": stats.get("ongoing_since")}
+
+
+class SfrRateSensor(CoordinatorEntity[TrafficCoordinator], SensorEntity):
+    """Débit internet utilisé."""
+
+    _attr_has_entity_name = True
+    entity_description: SfrTrafficDescription
+
+    def __init__(self, box: SfrBoxCoordinator, description: SfrTrafficDescription) -> None:
+        """Initialise le capteur."""
+        super().__init__(box.traffic)
+        self.entity_description = description
+        self._attr_unique_id = f"{box.box_mac}_{description.key}"
+        self._attr_device_info = box.device_info
+
+    @property
+    def native_value(self) -> float | int | None:
+        """Valeur du capteur."""
+        data = self.coordinator.data
+        return self.entity_description.value_fn(data) if data else None
+
+
+class SfrTotalSensor(SfrRateSensor, RestoreSensor):
+    """Données échangées, cumul gardé entre les redémarrages."""
+
+    _before = 0
+
+    async def async_added_to_hass(self) -> None:
+        """Reprend le cumul précédent."""
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is None or last.native_value is None:
+            return
+        try:
+            self._before = int(last.native_value)
+        except (TypeError, ValueError):
+            return
+
+    @property
+    def native_value(self) -> int | None:
+        """Cumul en octets."""
+        value = super().native_value
+        return None if value is None else self._before + int(value)

@@ -222,7 +222,7 @@ class SfrBoxPlusCard extends DjCard {
   static hero = ["#c8102e", "#7a1fa2"];
   static texts = {
     missing: ["Aucune box SFR trouvée.", "No SFR box found."], up: ["Internet fonctionne", "Internet is up"], down: ["Coupure internet", "Internet is down"], since: ["depuis", "for"],
-    avail: ["de disponibilité sur 7 jours", "available over 7 days"], devices: ["Appareils connectés", "Connected devices"], today: ["coupures aujourd'hui", "outages today"], temp: ["température", "temperature"], ip: ["adresse IP", "IP address"],
+    avail: ["de disponibilité sur 7 jours", "available over 7 days"], devices: ["Appareils connectés", "Connected devices"], today: ["coupures aujourd'hui", "outages today"], down_rate: ["en réception", "download"], up_rate: ["en envoi", "upload"], temp: ["température", "temperature"], ip: ["adresse IP", "IP address"],
     last: ["Dernières coupures", "Latest outages"], none: ["Aucune coupure depuis le début du suivi.", "No outage since tracking started."], ongoing: ["en cours", "ongoing"], unknown: ["durée inconnue", "unknown duration"],
     wifiOn: ["Wi-Fi allumé", "Wi-Fi on"], wifiOff: ["Wi-Fi éteint", "Wi-Fi off"], sure: ["Couper le Wi-Fi ?", "Turn Wi-Fi off?"],
   };
@@ -243,6 +243,8 @@ class SfrBoxPlusCard extends DjCard {
         <div class="split">${kinds.filter(([, n]) => n > 0).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join("")}</div>
         <div class="legend">${kinds.filter(([, n]) => n != null).map(([l, n, c]) => `<span style="--c:${c}">${esc(l)} : ${this.fmt(n)}</span>`).join("")}</div>` : ""}
         <div class="tiles">${today != null ? this.tile("lan-disconnect", this.fmt(today), this.t("today"), "sensor.outages_today", today > 0 ? "warn" : "good") : ""}
+          ${this.ok("sensor.download_rate") ? this.tile("download-network", this.show("sensor.download_rate"), this.t("down_rate"), "sensor.download_rate") : ""}
+          ${this.ok("sensor.upload_rate") ? this.tile("upload-network", this.show("sensor.upload_rate"), this.t("up_rate"), "sensor.upload_rate") : ""}
           ${temp ? this.tile("thermometer", this.show("sensor.temperature"), this.t("temp"), "sensor.temperature") : ""}
           ${this.ok("sensor.wan_ip") && this._config.show_ip ? this.tile("ip-network", this.val("sensor.wan_ip"), this.t("ip"), "sensor.wan_ip") : ""}</div>
         ${Array.isArray(outs) ? `<div class="h"><span>${esc(this.t("last"))}</span></div>${outs.length ? `<div class="list">${outs.slice(0, 4).map((o) => `<div class="item"><span class="ic">${icon("lan-disconnect")}</span><span><b>${esc(this.day(o.start))}</b><small>${esc(this.time(o.start))}</small></span><span class="end">${esc(o.ongoing ? this.t("ongoing") : o.duration == null ? this.t("unknown") : o.duration < 60 ? `${Math.round(o.duration)} s` : this.minutes(o.duration / 60))}</span></div>`).join("")}</div>` : `<div style="font-size:14px;color:var(--secondary-text-color)">${esc(this.t("none"))}</div>`}` : ""}

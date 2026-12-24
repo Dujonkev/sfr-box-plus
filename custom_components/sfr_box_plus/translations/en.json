@@ -200,6 +200,18 @@
       },
       "availability": {
         "name": "Internet availability (7 days)"
+      },
+      "download_rate": {
+        "name": "Download speed in use"
+      },
+      "upload_rate": {
+        "name": "Upload speed in use"
+      },
+      "data_received": {
+        "name": "Data received"
+      },
+      "data_sent": {
+        "name": "Data sent"
       }
     },
     "event": {

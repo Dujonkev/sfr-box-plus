@@ -47,6 +47,7 @@ async def async_get_config_entry_diagnostics(
         "wlan": async_redact_data(data.wlan, TO_REDACT),
         "voip": async_redact_data(data.voip, TO_REDACT),
         "outages": dict(coordinator.outages) if coordinator.outages else {},
+        "traffic": asdict(coordinator.traffic.data) if coordinator.traffic.data else None,
         "authenticated": data.authenticated,
         "hosts": {
             "total": len(hosts),

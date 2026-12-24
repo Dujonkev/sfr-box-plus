@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.7.1
+
+- **Correction** : le débit et les données échangées ne deviennent plus « indisponibles » à la première lecture ratée, par exemple quand Home Assistant vient de démarrer.
+- La dernière adresse UPnP de la box est gardée si elle disparaît des annonces du réseau.
+
 ## 0.7.0
 
 - **Débit internet utilisé** : deux capteurs, en réception et en envoi, relevés toutes les 15 secondes. Une idée de SoG, sur le forum HACF.

@@ -30,8 +30,10 @@ _LOGGER = logging.getLogger(__name__)
 INTERVAL = timedelta(seconds=15)
 ROLLOVER = 2**32
 # Au-delà, la box a pu redémarrer : on repart d'un nouveau point de départ.
-MAX_GAP = 45
-TIMEOUT = aiohttp.ClientTimeout(total=8)
+MAX_GAP = 60
+# Une lecture ratée arrive quand Home Assistant est très chargé : on patiente un peu.
+MAX_FAILURES = 4
+TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 GATEWAYS = tuple(f"urn:schemas-upnp-org:device:InternetGatewayDevice:{v}" for v in (2, 1))
 SERVICE = "urn:schemas-upnp-org:service:WANCommonInterfaceConfig:"
@@ -100,20 +102,28 @@ class TrafficCoordinator(DataUpdateCoordinator[Traffic | None]):
         self._host = URL(base_url).host
         self._session = async_get_clientsession(hass)
         self._control: tuple[str, str] | None = None
+        self._location: str | None = None
+        self._failures = 0
         self._last: tuple[float, int, int] | None = None
         self._received = 0
         self._sent = 0
 
     async def _locate(self) -> tuple[str, str] | None:
-        for kind in GATEWAYS:
-            for info in await ssdp.async_get_discovery_info_by_st(self.hass, kind):
-                location = info.ssdp_location
-                if not location or URL(location).host != self._host:
-                    continue
-                async with self._session.get(location, timeout=TIMEOUT) as resp:
-                    resp.raise_for_status()
-                    if control := find_control(await resp.text(), location):
-                        return control
+        locations = [
+            info.ssdp_location
+            for kind in GATEWAYS
+            for info in await ssdp.async_get_discovery_info_by_st(self.hass, kind)
+            if info.ssdp_location and URL(info.ssdp_location).host == self._host
+        ]
+        # La box disparaît parfois des annonces : on garde sa dernière adresse.
+        if self._location and self._location not in locations:
+            locations.append(self._location)
+        for location in locations:
+            async with self._session.get(location, timeout=TIMEOUT) as resp:
+                resp.raise_for_status()
+                if control := find_control(await resp.text(), location):
+                    self._location = location
+                    return control
         return None
 
     async def _counter(self, action: str, field: str) -> int:
@@ -143,12 +153,15 @@ class TrafficCoordinator(DataUpdateCoordinator[Traffic | None]):
             received = await self._counter("GetTotalBytesReceived", "NewTotalBytesReceived")
             sent = await self._counter("GetTotalBytesSent", "NewTotalBytesSent")
         except (aiohttp.ClientError, TimeoutError, ET.ParseError, ValueError, TrafficError) as err:
-            # La box a pu redémarrer : adresse et compteurs seront relus.
-            self._control = self._last = None
-            if self.data is None:
-                _LOGGER.debug("Compteurs UPnP illisibles : %s", err)
-                return None
-            raise UpdateFailed(f"Compteurs UPnP illisibles : {err}") from err
+            reason = str(err) or type(err).__name__
+            self._failures += 1
+            if self.data is None or self._failures < MAX_FAILURES:
+                _LOGGER.debug("Compteurs UPnP illisibles : %s", reason)
+                return self.data
+            # La box a pu redémarrer : son adresse de commande sera relue.
+            self._control = None
+            raise UpdateFailed(f"Compteurs UPnP illisibles : {reason}") from err
+        self._failures = 0
         now = time.monotonic()
         last, self._last = self._last, (now, received, sent)
         download = upload = None

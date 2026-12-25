@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.7.3
+
+- **Carte** : l'unité « Mbit/s » et le « % » de disponibilité ne sont plus coupés, et le titre « Internet fonctionne » s'affiche en entier sur une carte étroite.
+
 ## 0.7.2
 
 - **Home Assistant 2027** : les appareils suivis sont décrits par leur adresse MAC, comme Home Assistant l'exigera en 2027.11, et les appareils décochés sont retirés avec la nouvelle méthode (l'ancienne disparaît en 2027.8).

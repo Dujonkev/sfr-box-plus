@@ -154,6 +154,8 @@ class DjCard extends HTMLElement {
 
   /* Morceaux réutilisés. */
   tile(ic, value, label, key, tone = "") {
+    // Espace sécable avant l'unité : « 13,1 / Mbit/s » plutôt que « 13,1 Mbi / t/s ».
+    value = String(value).replace(/[\u00a0\u202f](?=\D+$)/, " ");
     const id = key && this.id(key);
     return `<${id ? `button data-more="${esc(id)}"` : "div"} class="tile ${tone}">${icon(ic)}<b>${esc(value)}</b><small>${esc(label)}</small></${id ? "button" : "div"}>`;
   }
@@ -174,9 +176,9 @@ button:disabled{opacity:.45;cursor:default}
 ha-icon{--mdc-icon-size:20px;display:inline-flex;flex:none}
 .hero{padding:18px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));display:flex;flex-direction:column;gap:14px}
 .top{display:flex;align-items:center;gap:12px}.grow{flex:1;min-width:0}
-.name{font-size:20px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name{font-size:20px;font-weight:700;line-height:1.2;overflow-wrap:break-word}
 .sub{font-size:13.5px;opacity:.9;margin-top:2px}
-.big{font-size:44px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big{flex:none;white-space:nowrap;font-size:44px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.2);font-size:13px;font-weight:600;white-space:nowrap}
 .pill ha-icon{--mdc-icon-size:16px}
 .row{display:flex;gap:10px;align-items:center}

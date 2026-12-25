@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.7.2
+
+- **Home Assistant 2027** : les appareils suivis sont décrits par leur adresse MAC, comme Home Assistant l'exigera en 2027.11, et les appareils décochés sont retirés avec la nouvelle méthode (l'ancienne disparaît en 2027.8).
+- Un appareil suivi hors ligne au démarrage garde son nom.
+- **Reconfigurer** : l'intégration se recharge avec la méthode demandée par les versions récentes de Home Assistant (plus d'avertissement dans les journaux).
+
 ## 0.7.1
 
 - **Correction** : le débit et les données échangées ne deviennent plus « indisponibles » à la première lecture ratée, par exemple quand Home Assistant vient de démarrer.

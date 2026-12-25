@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.device_tracker import ScannerEntity
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -16,6 +18,9 @@ from .const import CONF_TRACK_NEW, CONF_TRACKED, DOMAIN
 from .coordinator import SfrBoxCoordinator
 
 PARALLEL_UPDATES = 0
+
+# Depuis cette version, un traceur réseau décrit lui-même son appareil ; avant, HA l'interdit.
+TRACKER_HAS_DEVICE = (MAJOR_VERSION, MINOR_VERSION) >= (2026, 11)
 
 
 async def async_setup_entry(
@@ -51,7 +56,7 @@ async def async_setup_entry(
         if (DOMAIN, coordinator.box_mac) in device.identifiers:
             continue
         if not er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True):
-            dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            _forget_device(dev_reg, device.id, entry.entry_id)
 
     if tracked:
         async_add_entities(SfrDeviceTracker(coordinator, mac) for mac in tracked)
@@ -67,6 +72,17 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
+@callback
+def _forget_device(dev_reg: dr.DeviceRegistry, device_id: str, entry_id: str) -> None:
+    """Retire un appareil vide de l'intégration."""
+    if hasattr(dev_reg, "async_get_device_by_identifier"):
+        # Un appareil n'appartient qu'à une intégration : on peut le supprimer.
+        dev_reg.async_remove_device(device_id)
+    else:
+        # Anciennes versions : l'appareil peut être partagé, on s'en détache seulement.
+        dev_reg.async_update_device(device_id, remove_config_entry_id=entry_id)
+
+
 class SfrDeviceTracker(CoordinatorEntity[SfrBoxCoordinator], ScannerEntity):
     """Appareil du réseau local, présent quand la box le voit en ligne."""
 
@@ -76,6 +92,21 @@ class SfrDeviceTracker(CoordinatorEntity[SfrBoxCoordinator], ScannerEntity):
         self._mac = mac
         self._attr_unique_id = mac
         self._last: Host | None = coordinator.data.hosts.get(mac)
+        if TRACKER_HAS_DEVICE:
+            self._attr_device_info = self._build_device_info()
+
+    def _build_device_info(self) -> DeviceInfo:
+        """Appareil suivi, reconnu par son adresse MAC."""
+        connections = {(CONNECTION_NETWORK_MAC, self._mac)}
+        if self._last and self._last.name:
+            return DeviceInfo(connections=connections, name=self._last.name)
+        known = dr.async_get(self.coordinator.hass).async_get_devices(
+            connections=connections,
+            config_entry_id=self.coordinator.config_entry.entry_id,
+        )
+        if known:  # hors ligne au démarrage : on garde le nom déjà enregistré
+            return DeviceInfo(connections=connections)
+        return DeviceInfo(connections=connections, name=self._mac.upper())
 
     @property
     def _host(self) -> Host | None:

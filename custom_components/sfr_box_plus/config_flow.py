@@ -56,6 +56,25 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    @callback
+    def _async_save_and_abort(
+        self,
+        entry: ConfigEntry,
+        reason: str = "reconfigure_successful",
+        *,
+        data_updates: Mapping[str, Any] | None = None,
+        **changes: Any,
+    ) -> ConfigFlowResult:
+        """Enregistre les réglages, recharge et termine.
+
+        L'écouteur de mise à jour ne recharge pas dans ce cas : on le fait ici.
+        """
+        if data_updates is not None:
+            changes["data"] = {**entry.data, **data_updates}
+        self.hass.config_entries.async_update_entry(entry, **changes)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason=reason)
+
     def __init__(self) -> None:
         """Initialise le flow."""
         self._host: str = DEFAULT_HOST
@@ -215,15 +234,16 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         """Crée l'entrée, ou met à jour le jeton / l'adresse."""
         self._cancel_pair_task()
         if self.source == SOURCE_REAUTH:
-            return self.async_update_reload_and_abort(
+            return self._async_save_and_abort(
                 self._get_reauth_entry(),
+                "reauth_successful",
                 data_updates={CONF_TOKEN: self._token},
             )
         if self.source == SOURCE_RECONFIGURE:
             updates: dict[str, Any] = {CONF_HOST: self._host}
             if self._token is not None:
                 updates[CONF_TOKEN] = self._token
-            return self.async_update_reload_and_abort(
+            return self._async_save_and_abort(
                 self._get_reconfigure_entry(),
                 data_updates=updates,
             )
@@ -259,9 +279,7 @@ class SfrBoxPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                             step_id="pair_menu",
                             menu_options=["pair", "pair_password", "skip"],
                         )
-                    return self.async_update_reload_and_abort(
-                        entry, data_updates={CONF_HOST: self._host}
-                    )
+                    return self._async_save_and_abort(entry, data_updates={CONF_HOST: self._host})
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema(

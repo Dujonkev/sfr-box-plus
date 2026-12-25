@@ -14,6 +14,7 @@ from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
 from custom_components.sfr_box_plus import async_remove_config_entry_device, async_remove_entry
@@ -25,6 +26,7 @@ from custom_components.sfr_box_plus.const import (
     SERVICE_FORGET_KNOWN_HOSTS,
     SERVICE_RESET_OUTAGES,
 )
+from custom_components.sfr_box_plus.device_tracker import TRACKER_HAS_DEVICE, SfrDeviceTracker
 from custom_components.sfr_box_plus.diagnostics import async_get_config_entry_diagnostics
 
 from .conftest import DSL, METHOD_NOT_FOUND, SYSTEM, URL, VOIP_FTTH, mock_box
@@ -434,6 +436,39 @@ async def test_remove_device_and_cleanup_stores(
     with patch("custom_components.sfr_box_plus.Store.async_remove") as mock_remove:
         await async_remove_entry(hass, config_entry)
     assert mock_remove.call_count == 2
+
+
+async def test_tracker_device_keeps_its_name(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Le traceur décrit son appareil, et ne remplace pas un nom déjà connu par l'adresse MAC."""
+    if not TRACKER_HAS_DEVICE:
+        pytest.skip("les traceurs n'ont pas d'appareil avant Home Assistant 2026.11")
+    mock_box(aioclient_mock)
+    unseen = "aa:bb:cc:00:00:77"
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_TRACKED: ["aa:bb:cc:00:00:01"]}
+    )
+    await _setup(hass, config_entry)
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "device_tracker", DOMAIN, "aa:bb:cc:00:00:01"
+    )
+    entry = er.async_get(hass).async_get(entity_id)
+    device = dr.async_get(hass).async_get(entry.device_id)
+    assert (dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:01") in device.connections
+    assert device.name == config_entry.runtime_data.data.hosts["aa:bb:cc:00:00:01"].name
+
+    coordinator = config_entry.runtime_data
+    assert SfrDeviceTracker(coordinator, unseen).device_info.name == unseen.upper()
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id,
+        connections={(dr.CONNECTION_NETWORK_MAC, unseen)},
+        name="Imprimante",
+    )
+    assert SfrDeviceTracker(coordinator, unseen).device_info == DeviceInfo(
+        connections={(dr.CONNECTION_NETWORK_MAC, unseen)}
+    )
 
 
 async def test_dsl_and_real_voip_sensors(

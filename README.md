@@ -13,6 +13,8 @@
   <img src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-blue.svg" alt="Home Assistant 2025.2+">
   <a href="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/sfr-box-plus/actions/workflows/validate.yaml/badge.svg" alt="Validation"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Dujonkev/sfr-box-plus" alt="Licence MIT"></a>
+  <a href="https://forum.hacf.fr/t/86344"><img src="https://img.shields.io/badge/forum-HACF-18BCF2" alt="Sujet sur le forum HACF"></a>
+  <a href="https://buymeacoffee.com/mrdjango"><img src="https://img.shields.io/badge/M'offrir%20un%20caf%C3%A9-FF813F?logo=buymeacoffee&logoColor=white" alt="M'offrir un café"></a>
 </p>
 
 Intégration **locale** et non officielle pour les box SFR (testée sur la **SFR Box 8**, modèle `BOX8F-UBE-r0`). Elle va plus loin que l'intégration SFR Box d'origine : **suivi de présence des appareils connectés**, compteurs par type de connexion, **historique des coupures** et **appairage par le bouton WPS**, sans mot de passe.

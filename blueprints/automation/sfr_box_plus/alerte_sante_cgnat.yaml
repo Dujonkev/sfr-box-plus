@@ -1,0 +1,79 @@
+blueprint:
+  name: SFR Box Plus — Alerte santé réseau ou CGNAT
+  description: >-
+    Envoie une notification lorsque le score de santé réseau de la box SFR passe
+    sous un seuil critique ou lorsqu'une adresse IPv4 en CGNAT est détectée.
+  domain: automation
+  homeassistant:
+    min_version: 2025.2.0
+  source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/alerte_sante_cgnat.yaml
+  input:
+    health_sensor:
+      name: Capteur Score de santé réseau
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: sensor
+    cgnat_sensor:
+      name: Capteur CGNAT détecté (facultatif)
+      default: ""
+      selector:
+        entity:
+          filter:
+            - integration: sfr_box_plus
+              domain: binary_sensor
+    seuil_sante:
+      name: Seuil d'alerte santé (%)
+      default: 70
+      selector:
+        number:
+          min: 10
+          max: 95
+          step: 5
+          unit_of_measurement: "%"
+    notify_device:
+      name: Appareil à notifier
+      selector:
+        device:
+          integration: mobile_app
+
+mode: single
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input health_sensor
+    below: !input seuil_sante
+    for:
+      minutes: 5
+    id: health
+  - trigger: state
+    entity_id: !input cgnat_sensor
+    to: "on"
+    for:
+      minutes: 2
+    id: cgnat
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: health
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: "⚠️ SFR Box — Santé réseau dégradée"
+            message: >-
+              Le score de santé réseau est descendu à
+              {{ states(trigger.entity_id) }} %.
+      - conditions:
+          - condition: trigger
+            id: cgnat
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: "⚠️ SFR Box — CGNAT détecté"
+            message: >-
+              Ta box SFR utilise une adresse IPv4 en plage CGNAT (accès entrant limité).

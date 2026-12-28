@@ -169,7 +169,7 @@ class DjCard extends HTMLElement {
 
 const BASE_CSS = `
 :host{display:block}*{box-sizing:border-box}
-ha-card{--ic:color-mix(in srgb,var(--a) 72%,var(--primary-text-color));overflow:hidden;padding:0;color:var(--primary-text-color)}
+ha-card{container-type:inline-size;--ic:color-mix(in srgb,var(--a) 72%,var(--primary-text-color));overflow:hidden;padding:0;color:var(--primary-text-color)}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:inherit}
 button:focus-visible,input:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
@@ -207,6 +207,7 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;flex:none}
 .note.bad{background:color-mix(in srgb,var(--error-color,#d33) 16%,transparent)}
 .empty{padding:28px 18px;text-align:center;color:var(--secondary-text-color);font-size:14.5px}
 input[type=text]{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--divider-color,rgba(127,127,127,.35));background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;font-size:16px}
+@container (max-width:340px){.hero{padding:14px;gap:10px}.big{font-size:34px}.in{padding:12px;gap:10px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.btn{min-width:0;font-size:13.5px;padding:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
@@ -227,6 +228,8 @@ class SfrBoxPlusCard extends DjCard {
     avail: ["de disponibilité sur 7 jours", "available over 7 days"], devices: ["Appareils connectés", "Connected devices"], today: ["coupures aujourd'hui", "outages today"], down_rate: ["en réception", "download"], up_rate: ["en envoi", "upload"], temp: ["température", "temperature"], ip: ["adresse IP", "IP address"],
     last: ["Dernières coupures", "Latest outages"], none: ["Aucune coupure depuis le début du suivi.", "No outage since tracking started."], ongoing: ["en cours", "ongoing"], unknown: ["durée inconnue", "unknown duration"],
     wifiOn: ["Wi-Fi allumé", "Wi-Fi on"], wifiOff: ["Wi-Fi éteint", "Wi-Fi off"], sure: ["Couper le Wi-Fi ?", "Turn Wi-Fi off?"],
+    health: ["santé réseau", "network health"], cgnat: ["CGNAT détecté sur l'IPv4 WAN (accès entrant limité).", "CGNAT detected on WAN IPv4 (inbound access limited)."],
+    inCall: ["Appel en cours", "Call active"], ledsOn: ["LEDs allumées", "LEDs on"], ledsOff: ["LEDs éteintes", "LEDs off"], wps: ["WPS", "WPS"], wpsSent: ["Appairage WPS lancé", "WPS pairing started"],
   };
   static css = `.split{display:flex;height:14px;border-radius:9px;overflow:hidden;gap:2px;background:var(--divider-color)}.split i{display:block}.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px}.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}`;
 
@@ -235,28 +238,35 @@ class SfrBoxPlusCard extends DjCard {
     const since = this.val("sensor.wan_connected_since"), avail = this.num("sensor.availability");
     const kinds = [["Wi-Fi 5 GHz", this.num("sensor.wifi_5_devices"), "#7a1fa2"], ["Wi-Fi 2,4 GHz", this.num("sensor.wifi_2_4_devices"), "#e8590c"], ["Ethernet", this.num("sensor.ethernet_devices"), "#1c7ed6"]];
     const total = this.num("sensor.connected_devices"), outs = this.attr("sensor.availability", "outages");
-    const wifi = this.st("switch.wifi"), temp = this.ok("sensor.temperature"), today = this.num("sensor.outages_today");
+    const wifi = this.st("switch.wifi"), leds = this.st("switch.leds"), wps = this.st("button.wps"), temp = this.ok("sensor.temperature"), today = this.num("sensor.outages_today");
+    const health = this.num("sensor.network_health"), cgnat = this.on("binary_sensor.cgnat"), inCall = this.on("binary_sensor.voip_in_call");
+    const hasActions = (wifi && !BAD.has(wifi.state)) || (leds && !BAD.has(leds.state)) || (wps && wps.state !== "unavailable");
     return `<div class="hero" ${known && !up ? 'style="background:linear-gradient(135deg,#3b3f46,#15171a)"' : ""}><div class="top"><ha-icon icon="mdi:${up ? "web-check" : "web-off"}" style="--mdc-icon-size:40px"></ha-icon>
         <div class="grow"><div class="name">${esc(this._config.title || (known ? this.t(up ? "up" : "down") : "SFR Box"))}</div><div class="sub">${up && since ? `${esc(this.t("since"))} ${esc(this._span(since))}` : ""}</div></div>
+        ${inCall ? `<span class="pill">${icon("phone-in-talk")}${esc(this.t("inCall"))}</span>` : ""}
         ${this.ok("sensor.net_infra") ? `<span class="pill">${esc(this.show("sensor.net_infra"))}</span>` : ""}</div>
         ${avail != null ? `<div class="row" style="align-items:baseline"><span class="big">${this.fmt(avail, 2)} %</span><span class="sub">${esc(this.t("avail"))}</span></div>` : ""}</div>
       <div class="in">
+        ${cgnat ? `<div class="note">${icon("alert-circle-outline")}<span>${esc(this.t("cgnat"))}</span></div>` : ""}
         ${total != null ? `<div class="h"><span>${esc(this.t("devices"))}</span><small>${this.fmt(total)}</small></div>
         <div class="split">${kinds.filter(([, n]) => n > 0).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join("")}</div>
         <div class="legend">${kinds.filter(([, n]) => n != null).map(([l, n, c]) => `<span style="--c:${c}">${esc(l)} : ${this.fmt(n)}</span>`).join("")}</div>` : ""}
-        <div class="tiles">${today != null ? this.tile("lan-disconnect", this.fmt(today), this.t("today"), "sensor.outages_today", today > 0 ? "warn" : "good") : ""}
+        <div class="tiles">${health != null ? this.tile("heart-pulse", `${this.fmt(health)} %`, this.t("health"), "sensor.network_health", health >= 85 ? "good" : health >= 60 ? "warn" : "bad") : ""}
+          ${today != null ? this.tile("lan-disconnect", this.fmt(today), this.t("today"), "sensor.outages_today", today > 0 ? "warn" : "good") : ""}
           ${this.ok("sensor.download_rate") ? this.tile("download-network", this.show("sensor.download_rate"), this.t("down_rate"), "sensor.download_rate") : ""}
           ${this.ok("sensor.upload_rate") ? this.tile("upload-network", this.show("sensor.upload_rate"), this.t("up_rate"), "sensor.upload_rate") : ""}
           ${temp ? this.tile("thermometer", this.show("sensor.temperature"), this.t("temp"), "sensor.temperature") : ""}
           ${this.ok("sensor.wan_ip") && this._config.show_ip ? this.tile("ip-network", this.val("sensor.wan_ip"), this.t("ip"), "sensor.wan_ip") : ""}</div>
         ${Array.isArray(outs) ? `<div class="h"><span>${esc(this.t("last"))}</span></div>${outs.length ? `<div class="list">${outs.slice(0, 4).map((o) => `<div class="item"><span class="ic">${icon("lan-disconnect")}</span><span><b>${esc(this.day(o.start))}</b><small>${esc(this.time(o.start))}</small></span><span class="end">${esc(o.ongoing ? this.t("ongoing") : o.duration == null ? this.t("unknown") : o.duration < 60 ? `${Math.round(o.duration)} s` : this.minutes(o.duration / 60))}</span></div>`).join("")}</div>` : `<div style="font-size:14px;color:var(--secondary-text-color)">${esc(this.t("none"))}</div>`}` : ""}
-        ${wifi && !BAD.has(wifi.state) ? `<div class="btns">${this.btn("wifi", wifi.state === "on" ? "wifi" : "wifi-off", this._confirm === "wifi" ? this.t("sure") : this.t(wifi.state === "on" ? "wifiOn" : "wifiOff"), this._confirm === "wifi" ? "hot" : "")}</div>` : ""}
+        ${hasActions ? `<div class="btns">${wifi && !BAD.has(wifi.state) ? this.btn("wifi", wifi.state === "on" ? "wifi" : "wifi-off", this._confirm === "wifi" ? this.t("sure") : this.t(wifi.state === "on" ? "wifiOn" : "wifiOff"), this._confirm === "wifi" ? "hot" : "") : ""}${leds && !BAD.has(leds.state) ? this.btn("leds", leds.state === "on" ? "led-on" : "led-off", this.t(leds.state === "on" ? "ledsOn" : "ledsOff")) : ""}${wps && wps.state !== "unavailable" ? this.btn("wps", "wifi-sync", this.t("wps")) : ""}</div>` : ""}
       </div>`;
   }
   _span(iso) { const m = Math.max(0, (Date.now() - Date.parse(iso)) / 60000); return m < 1440 ? this.minutes(m) : `${Math.floor(m / 1440)} ${this.fr ? "jours" : "days"}`; }
   act(what) {
     // Couper le Wi-Fi peut couper le téléphone qui affiche la carte : deux appuis.
     if (what === "wifi" && (!this.on("switch.wifi") || this.confirm("wifi"))) { this.call("switch", "toggle", {}, { entity_id: this.id("switch.wifi") }); this._refresh(true); }
+    else if (what === "leds") { this.call("switch", "toggle", {}, { entity_id: this.id("switch.leds") }); }
+    else if (what === "wps") { this.call("button", "press", {}, { entity_id: this.id("button.wps") }).then(() => this.toast(this.t("wpsSent"))); }
   }
   static getConfigForm() { const f = super.getConfigForm(); f.schema.push({ name: "show_ip", selector: { boolean: {} } }); return f; }
 }

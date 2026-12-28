@@ -17,11 +17,15 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
+from .api import send_wol
 from .const import (
+    ATTR_BROADCAST,
     ATTR_CONFIG_ENTRY_ID,
+    ATTR_MAC,
     DOMAIN,
     SERVICE_FORGET_KNOWN_HOSTS,
     SERVICE_RESET_OUTAGES,
+    SERVICE_WAKE_ON_LAN,
 )
 from .coordinator import SfrBoxCoordinator, known_hosts_key, outages_key
 from .frontend import async_register_card
@@ -38,6 +42,13 @@ PLATFORMS = [
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): str})
+WOL_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): str,
+        vol.Required(ATTR_MAC): str,
+        vol.Optional(ATTR_BROADCAST, default="255.255.255.255"): str,
+    }
+)
 
 type SfrBoxConfigEntry = ConfigEntry[SfrBoxCoordinator]
 
@@ -79,6 +90,29 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         for coordinator in _resolve_coordinators(hass, call.data.get(ATTR_CONFIG_ENTRY_ID)):
             await coordinator.async_forget_known_hosts()
 
+    async def _handle_wake_on_lan(call: ServiceCall) -> None:
+        raw_target = call.data[ATTR_MAC].strip()
+        broadcast = call.data[ATTR_BROADCAST].strip()
+        mac = raw_target
+        # Autorise aussi le nom d'un appareil connu par la box.
+        if ":" not in raw_target and "-" not in raw_target and len(raw_target) != 12:
+            lowered = raw_target.lower()
+            for coordinator in _resolve_coordinators(hass, call.data.get(ATTR_CONFIG_ENTRY_ID)):
+                if coordinator.data is None:
+                    continue
+                for host in coordinator.data.hosts.values():
+                    if host.name and host.name.lower() == lowered:
+                        mac = host.mac
+                        break
+        try:
+            await hass.async_add_executor_job(send_wol, mac, broadcast)
+        except ValueError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_mac",
+                translation_placeholders={"mac": raw_target},
+            ) from err
+
     if not hass.services.has_service(DOMAIN, SERVICE_RESET_OUTAGES):
         hass.services.async_register(
             DOMAIN,
@@ -92,6 +126,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SERVICE_FORGET_KNOWN_HOSTS,
             _handle_forget_known_hosts,
             schema=SERVICE_SCHEMA,
+        )
+    if not hass.services.has_service(DOMAIN, SERVICE_WAKE_ON_LAN):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_WAKE_ON_LAN,
+            _handle_wake_on_lan,
+            schema=WOL_SCHEMA,
         )
     return True
 

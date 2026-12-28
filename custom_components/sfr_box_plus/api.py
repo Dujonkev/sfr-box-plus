@@ -19,8 +19,10 @@ import asyncio
 from dataclasses import dataclass, field
 import hashlib
 import hmac
+import ipaddress
 import logging
 import re
+import socket
 import time
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -190,10 +192,10 @@ class SfrBoxClient:
             raise SfrBoxError(f"{method} : box injoignable ({detail})") from err
         return _parse(method, text)
 
-    async def _private(self, method: str, *, post: bool = False) -> ET.Element:
+    async def _private(self, method: str, *, post: bool = False, **params: str) -> ET.Element:
         if not self.token:
             raise SfrBoxAuthError("Box non appairée")
-        return await self._call(method, token=self.token, post=post)
+        return await self._call(method, token=self.token, post=post, **params)
 
     # --- Méthodes publiques -------------------------------------------------
 
@@ -340,6 +342,14 @@ class SfrBoxClient:
         """Active ou coupe le Wi-Fi de la box."""
         await self._private("wlan.enable" if enabled else "wlan.disable", post=True)
 
+    async def set_leds(self, enabled: bool) -> None:
+        """Active ou coupe les voyants LED de la box (mode nuit / éco)."""
+        await self._private("system.setLeds", post=True, state="on" if enabled else "off")
+
+    async def start_wps(self) -> None:
+        """Lance une session d'appairage client WPS sur le Wi-Fi de la box."""
+        await self._private("wlan.startWps", post=True)
+
     async def fetch(self) -> BoxData:
         """Récupère toutes les données publiques, plus l'état du jeton."""
         system, wan, ftth, hosts = await asyncio.gather(
@@ -378,3 +388,76 @@ def as_float(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+_CGNAT_NET = ipaddress.IPv4Network("100.64.0.0/10")
+
+
+def is_cgnat(ip_str: str | None) -> bool | None:
+    """Vrai si l'adresse IPv4 WAN est en plage CGNAT (100.64.0.0/10) ou privée."""
+    if not ip_str:
+        return None
+    try:
+        addr = ipaddress.ip_address(ip_str.strip())
+    except ValueError:
+        return None
+    if not isinstance(addr, ipaddress.IPv4Address):
+        return False
+    return addr in _CGNAT_NET or addr.is_private
+
+
+def network_health_score(data: BoxData, outages_today: int = 0) -> tuple[int, dict[str, Any]]:
+    """Calcule un score de santé réseau (0–100 %) à partir des métriques de la box."""
+    score = 0
+    wan_up = data.wan.get("status") == "up"
+    if wan_up:
+        score += 45
+
+    net_infra = (data.system.get("net_infra") or "").lower()
+    if net_infra == "ftth":
+        link_up = data.ftth.get("status") == "up" if "status" in data.ftth else wan_up
+    else:
+        link_up = wan_up
+    if link_up:
+        score += 20
+
+    temp_raw = as_int(data.system.get("temp"))
+    temp_c = round(temp_raw / 1000, 1) if temp_raw is not None else None
+    if temp_c is None or temp_c < 70:
+        score += 15
+    elif temp_c < 80:
+        score += 8
+
+    if outages_today <= 0:
+        score += 15
+    elif outages_today == 1:
+        score += 7
+
+    cgnat = is_cgnat(data.wan.get("ip_addr"))
+    ipv6_up = data.wan.get("status6") == "up"
+    if not cgnat:
+        score += 5
+    elif ipv6_up:
+        score += 3
+
+    return min(100, max(0, score)), {
+        "wan_up": wan_up,
+        "link_up": link_up,
+        "temperature_c": temp_c,
+        "outages_today": outages_today,
+        "cgnat": cgnat,
+        "ipv6_up": ipv6_up,
+    }
+
+
+def send_wol(mac: str, broadcast: str = "255.255.255.255", port: int = 9) -> str:
+    """Envoie un paquet magique Wake-on-LAN (UDP) à l'adresse MAC donnée."""
+    cleaned = re.sub(r"[^0-9a-fA-F]", "", mac)
+    if len(cleaned) != 12:
+        raise ValueError(f"Adresse MAC invalide : {mac}")
+    mac_bytes = bytes.fromhex(cleaned)
+    packet = b"\xff" * 6 + mac_bytes * 16
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.sendto(packet, (broadcast, port))
+    return ":".join(cleaned[i : i + 2].lower() for i in range(0, 12, 2))

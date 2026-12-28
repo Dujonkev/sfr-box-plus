@@ -13,3 +13,21 @@ forget_known_hosts:
       selector:
         config_entry:
           integration: sfr_box_plus
+
+wake_on_lan:
+  fields:
+    mac:
+      required: true
+      example: "AA:BB:CC:DD:EE:FF"
+      selector:
+        text:
+    broadcast:
+      required: false
+      default: "255.255.255.255"
+      selector:
+        text:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: sfr_box_plus

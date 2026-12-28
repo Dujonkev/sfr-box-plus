@@ -105,6 +105,12 @@
       },
       "paired": {
         "name": "Paired"
+      },
+      "cgnat": {
+        "name": "CGNAT detected"
+      },
+      "voip_in_call": {
+        "name": "VoIP call in progress"
       }
     },
     "sensor": {
@@ -212,6 +218,9 @@
       },
       "data_sent": {
         "name": "Data sent"
+      },
+      "network_health": {
+        "name": "Network health score"
       }
     },
     "event": {
@@ -229,6 +238,14 @@
     "switch": {
       "wifi": {
         "name": "Wi-Fi"
+      },
+      "leds": {
+        "name": "Box LEDs"
+      }
+    },
+    "button": {
+      "wps": {
+        "name": "Start WPS pairing"
       }
     }
   },
@@ -252,6 +269,24 @@
           "description": "Optional SFR Box Plus entry to clear (defaults to all loaded boxes)."
         }
       }
+    },
+    "wake_on_lan": {
+      "name": "Wake on LAN",
+      "description": "Sends a Wake-on-LAN magic packet to a device by MAC address or device name known by the box.",
+      "fields": {
+        "mac": {
+          "name": "MAC address or device name",
+          "description": "Target MAC address (AA:BB:CC:DD:EE:FF) or exact hostname seen by the SFR box."
+        },
+        "broadcast": {
+          "name": "Broadcast address",
+          "description": "Optional broadcast IP (default 255.255.255.255)."
+        },
+        "config_entry_id": {
+          "name": "SFR Box",
+          "description": "Optional SFR Box Plus entry when resolving by device name."
+        }
+      }
     }
   },
   "exceptions": {
@@ -263,6 +298,15 @@
     },
     "wifi_failed": {
       "message": "Could not change the box Wi-Fi: {error}"
+    },
+    "leds_failed": {
+      "message": "Could not change the box LEDs: {error}"
+    },
+    "wps_failed": {
+      "message": "Could not start WPS pairing: {error}"
+    },
+    "invalid_mac": {
+      "message": "Invalid MAC address or unknown device: {mac}"
     },
     "invalid_config_entry": {
       "message": "SFR Box Plus entry \"{entry_id}\" was not found or is not loaded."

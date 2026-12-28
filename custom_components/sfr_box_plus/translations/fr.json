@@ -105,6 +105,12 @@
       },
       "paired": {
         "name": "Appairée"
+      },
+      "cgnat": {
+        "name": "CGNAT détecté"
+      },
+      "voip_in_call": {
+        "name": "Appel VoIP en cours"
       }
     },
     "sensor": {
@@ -212,6 +218,9 @@
       },
       "data_sent": {
         "name": "Données envoyées"
+      },
+      "network_health": {
+        "name": "Score de santé réseau"
       }
     },
     "event": {
@@ -229,6 +238,14 @@
     "switch": {
       "wifi": {
         "name": "Wi-Fi"
+      },
+      "leds": {
+        "name": "Voyants LED de la box"
+      }
+    },
+    "button": {
+      "wps": {
+        "name": "Lancer l'appairage WPS"
       }
     }
   },
@@ -252,6 +269,24 @@
           "description": "Entrée SFR Box Plus à réinitialiser (par défaut, toutes les box chargées)."
         }
       }
+    },
+    "wake_on_lan": {
+      "name": "Wake on LAN",
+      "description": "Envoie un paquet magique Wake-on-LAN à un appareil via son adresse MAC ou son nom connu par la box.",
+      "fields": {
+        "mac": {
+          "name": "Adresse MAC ou nom d'appareil",
+          "description": "Adresse MAC cible (AA:BB:CC:DD:EE:FF) ou nom exact vu par la box SFR."
+        },
+        "broadcast": {
+          "name": "Adresse de broadcast",
+          "description": "Adresse IP de diffusion facultative (255.255.255.255 par défaut)."
+        },
+        "config_entry_id": {
+          "name": "Box SFR",
+          "description": "Entrée SFR Box Plus facultative lors d'une recherche par nom d'appareil."
+        }
+      }
     }
   },
   "exceptions": {
@@ -263,6 +298,15 @@
     },
     "wifi_failed": {
       "message": "Impossible de changer le Wi-Fi de la box : {error}"
+    },
+    "leds_failed": {
+      "message": "Impossible de changer les voyants LED de la box : {error}"
+    },
+    "wps_failed": {
+      "message": "Impossible de lancer l'appairage WPS : {error}"
+    },
+    "invalid_mac": {
+      "message": "Adresse MAC invalide ou appareil inconnu : {mac}"
     },
     "invalid_config_entry": {
       "message": "L'entrée SFR Box Plus « {entry_id} » est introuvable ou n'est pas chargée."

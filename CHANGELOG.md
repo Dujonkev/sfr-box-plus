@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.8.0
+
+- **Détection CGNAT** : nouveau capteur binaire `cgnat` qui signale si l'IPv4 WAN est derrière un CGNAT (`100.64.0.0/10`) ou une IP privée.
+- **Score de santé réseau** : capteur `network_health` (0–100 %) calculé à partir de l'état WAN, du lien FTTH/DSL, de la température, des coupures du jour, du CGNAT et d'IPv6.
+- **Voyants LED de la box (mode nuit / éco)** : interrupteur `leds` pour allumer ou éteindre les LEDs de la box (quand exposées par le modèle).
+- **Bouton d'appairage WPS** : bouton `wps` pour lancer une session d'appairage client WPS sur le Wi-Fi.
+- **Appel VoIP en cours** : capteur binaire `voip_in_call` (détection `offhook` quand la box l'expose).
+- **Action Wake-on-LAN (`sfr_box_plus.wake_on_lan`)** : réveille un appareil du réseau par son adresse MAC ou par son nom connu par la box.
+- Merci à SocrateMobile sur le forum HACF pour ses suggestions !
+
 ## 0.7.3
 
 - **Carte** : l'unité « Mbit/s » et le « % » de disponibilité ne sont plus coupés, et le titre « Internet fonctionne » s'affiche en entier sur une carte étroite.

@@ -24,6 +24,11 @@ REBOOT = ButtonEntityDescription(
     device_class=ButtonDeviceClass.RESTART,
     entity_category=EntityCategory.CONFIG,
 )
+WPS = ButtonEntityDescription(
+    key="wps",
+    translation_key="wps",
+    entity_category=EntityCategory.CONFIG,
+)
 
 
 async def async_setup_entry(
@@ -31,8 +36,9 @@ async def async_setup_entry(
     entry: SfrBoxConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crée le bouton de redémarrage."""
-    async_add_entities([SfrRebootButton(entry.runtime_data, REBOOT)])
+    """Crée les boutons de la box (redémarrage et appairage WPS)."""
+    coordinator = entry.runtime_data
+    async_add_entities([SfrRebootButton(coordinator, REBOOT), SfrWpsButton(coordinator, WPS)])
 
 
 class SfrRebootButton(SfrBoxEntity, ButtonEntity):
@@ -55,5 +61,29 @@ class SfrRebootButton(SfrBoxEntity, ButtonEntity):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="reboot_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+
+class SfrWpsButton(SfrBoxEntity, ButtonEntity):
+    """Lance une session d'appairage client WPS sur le Wi-Fi de la box."""
+
+    @property
+    def available(self) -> bool:
+        """Disponible seulement si la box est appairée."""
+        return super().available and self.coordinator.data.authenticated
+
+    async def async_press(self) -> None:
+        """Lance l'appairage WPS."""
+        try:
+            await self.coordinator.client.start_wps()
+        except SfrBoxAuthError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="not_paired"
+            ) from err
+        except SfrBoxError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="wps_failed",
                 translation_placeholders={"error": str(err)},
             ) from err

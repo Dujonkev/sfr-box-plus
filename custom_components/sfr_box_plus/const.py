@@ -26,4 +26,7 @@ EVENT_NEW_DEVICE = f"{DOMAIN}_new_device"
 # Services.
 SERVICE_RESET_OUTAGES = "reset_outages"
 SERVICE_FORGET_KNOWN_HOSTS = "forget_known_hosts"
+SERVICE_WAKE_ON_LAN = "wake_on_lan"
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
+ATTR_MAC = "mac"
+ATTR_BROADCAST = "broadcast"

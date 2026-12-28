@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SfrBoxConfigEntry
-from .api import BoxData
+from .api import BoxData, is_cgnat
 from .entity import SfrBoxEntity
 
 PARALLEL_UPDATES = 0
@@ -63,6 +63,20 @@ BINARY_SENSORS: tuple[SfrBinaryDescription, ...] = (
         translation_key="paired",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.authenticated,
+    ),
+    SfrBinaryDescription(
+        key="cgnat",
+        translation_key="cgnat",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: is_cgnat(d.wan.get("ip_addr")),
+        exists_fn=lambda d: bool(d.wan.get("ip_addr")),
+    ),
+    SfrBinaryDescription(
+        key="voip_in_call",
+        translation_key="voip_in_call",
+        value_fn=lambda d: d.voip.get("hookstatus") == "offhook",
+        exists_fn=lambda d: "hookstatus" in d.voip,
     ),
 )
 

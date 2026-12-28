@@ -30,7 +30,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import SfrBoxConfigEntry
-from .api import BoxData, as_float, as_int
+from .api import BoxData, as_float, as_int, network_health_score
 from .coordinator import SfrBoxCoordinator
 from .entity import SfrBoxEntity
 from .outages import availability
@@ -379,6 +379,7 @@ async def async_setup_entry(
                 if description.exists_fn(coordinator.data)
             ),
             *(SfrOutageSensor(coordinator, description) for description in OUTAGE_SENSORS),
+            SfrHealthSensor(coordinator, HEALTH_SENSOR),
         ]
     )
 
@@ -503,3 +504,28 @@ class SfrTotalSensor(SfrRateSensor, RestoreSensor):
         """Cumul en octets."""
         value = super().native_value
         return None if value is None else self._before + int(value)
+
+
+HEALTH_SENSOR = SensorEntityDescription(
+    key="network_health",
+    translation_key="network_health",
+    native_unit_of_measurement=PERCENTAGE,
+    state_class=SensorStateClass.MEASUREMENT,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
+class SfrHealthSensor(SfrBoxEntity, SensorEntity):
+    """Score de santé global du réseau (0–100 %)."""
+
+    @property
+    def native_value(self) -> int:
+        outages_today = int((self.coordinator.outages or {}).get("today") or 0)
+        score, _ = network_health_score(self.coordinator.data, outages_today)
+        return score
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        outages_today = int((self.coordinator.outages or {}).get("today") or 0)
+        _, details = network_health_score(self.coordinator.data, outages_today)
+        return details

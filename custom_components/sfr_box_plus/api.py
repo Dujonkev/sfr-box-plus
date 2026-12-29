@@ -92,11 +92,12 @@ class Host:
     @property
     def connection(self) -> str:
         """``wifi_2_4``, ``wifi_5``, ``ethernet`` ou ``unknown``."""
-        if self.iface == "wlan0":
+        iface = self.iface.strip().lower()
+        if iface in {"wlan0", "wl0"} or iface.startswith(("wlan0.", "wl0.")):
             return "wifi_2_4"
-        if self.iface.startswith("wlan"):
+        if iface.startswith(("wlan", "wl")):
             return "wifi_5"
-        if self.iface.startswith("lan"):
+        if iface.startswith(("lan", "eth")):
             return "ethernet"
         return "unknown"
 

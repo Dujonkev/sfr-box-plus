@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.8.1
+
+- **Wi-Fi sur NB6VAC** : les interfaces `wl0`, `wl0.*` (Wi-Fi 2,4 GHz / invité) et `wl1` / `wl1.*` (Wi-Fi 5 GHz) sont désormais reconnues dans les compteurs d'appareils Wi-Fi et les traceurs (merci à SoG sur le forum HACF pour son diagnostic !).
+
 ## 0.8.0
 
 - **Détection CGNAT** : nouveau capteur binaire `cgnat` qui signale si l'IPv4 WAN est derrière un CGNAT (`100.64.0.0/10`) ou une IP privée.

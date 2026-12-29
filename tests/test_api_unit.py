@@ -229,3 +229,32 @@ def test_auth_hash_matches_sfr_algorithm() -> None:
     )
     assert auth_hash(token, "admin", "password") == expected
     assert len(expected) == 128
+
+
+@pytest.mark.parametrize(
+    ("iface", "expected"),
+    [
+        ("wlan0", "wifi_2_4"),
+        ("wlan0.1", "wifi_2_4"),
+        ("wl0", "wifi_2_4"),
+        ("wl0.2", "wifi_2_4"),
+        ("WL0.2", "wifi_2_4"),
+        ("wlan1", "wifi_5"),
+        ("wl1", "wifi_5"),
+        ("wl1.1", "wifi_5"),
+        ("lan1", "ethernet"),
+        ("eth0", "ethernet"),
+        ("", "unknown"),
+        ("usb0", "unknown"),
+    ],
+)
+def test_host_connection_types(iface: str, expected: str) -> None:
+    """Reconnaît les interfaces Wi-Fi (wlan* et wl* NB6VAC) et Ethernet."""
+    host = sfr_api.Host(
+        mac="aa:bb:cc:dd:ee:ff",
+        name="Test",
+        ip="192.168.1.10",
+        iface=iface,
+        online=True,
+    )
+    assert host.connection == expected

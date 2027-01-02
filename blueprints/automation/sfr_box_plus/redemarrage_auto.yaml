@@ -63,24 +63,44 @@ conditions:
       {{ last is none or now() - last > timedelta(hours=min_hours_between | float) }}
 
 actions:
-  - variables:
-      pressed_at: "{{ now().strftime('%H:%M') }}"
-  - action: button.press
-    target:
-      entity_id: !input reboot_button
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: !input internet
-        to: "on"
-    timeout:
-      minutes: 30
-    continue_on_timeout: true
-  - domain: mobile_app
-    type: notify
-    device_id: !input notify_device
-    title: >-
-      {{ '🔄 Box redémarrée, internet est revenu' if wait.trigger else '⚠️ Box redémarrée, internet toujours coupé' }}
-    message: >-
-      Coupure détectée : la box a été redémarrée automatiquement à {{ pressed_at }}.
+  - if:
+      - condition: state
+        entity_id: !input reboot_button
+        state: "unavailable"
+    then:
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: !input internet
+            to: "on"
+        timeout:
+          minutes: 30
+        continue_on_timeout: true
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: "⚠️ Redémarrage impossible (box à réappairer)"
+        message: >-
+          Coupure internet détectée, mais la box SFR n'a pas pu être redémarrée
+          car le bouton est indisponible (box non appairée).
+    else:
+      - variables:
+          pressed_at: "{{ now().strftime('%H:%M') }}"
+      - action: button.press
+        target:
+          entity_id: !input reboot_button
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: !input internet
+            to: "on"
+        timeout:
+          minutes: 30
+        continue_on_timeout: true
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: >-
+          {{ '🔄 Box redémarrée, internet est revenu' if wait.trigger else '⚠️ Box redémarrée, internet toujours coupé' }}
+        message: >-
+          Coupure détectée : la box a été redémarrée automatiquement à {{ pressed_at }}.
 
 mode: single

@@ -4,6 +4,7 @@ blueprint:
     Envoie une notification lorsque le score de santé réseau de la box SFR passe
     sous un seuil critique ou lorsqu'une adresse IPv4 en CGNAT est détectée.
   domain: automation
+  author: Dujonkev
   homeassistant:
     min_version: 2025.2.0
   source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/alerte_sante_cgnat.yaml
@@ -17,7 +18,7 @@ blueprint:
               domain: sensor
     cgnat_sensor:
       name: Capteur CGNAT détecté (facultatif)
-      default: ""
+      default: []
       selector:
         entity:
           filter:
@@ -36,7 +37,8 @@ blueprint:
       name: Appareil à notifier
       selector:
         device:
-          integration: mobile_app
+          filter:
+            - integration: mobile_app
 
 mode: single
 

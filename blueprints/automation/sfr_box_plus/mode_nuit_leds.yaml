@@ -4,6 +4,7 @@ blueprint:
     Éteint automatiquement les voyants LED de ta box SFR le soir et les rallume
     le matin (nécessite une box appairée qui expose l'interrupteur LEDs).
   domain: automation
+  author: Dujonkev
   homeassistant:
     min_version: 2025.2.0
   source_url: https://github.com/Dujonkev/sfr-box-plus/blob/main/blueprints/automation/sfr_box_plus/mode_nuit_leds.yaml
@@ -31,23 +32,23 @@ mode: single
 triggers:
   - trigger: time
     at: !input heure_extinction
-    id: off
+    id: "off"
   - trigger: time
     at: !input heure_allumage
-    id: on
+    id: "on"
 
 actions:
   - choose:
       - conditions:
           - condition: trigger
-            id: off
+            id: "off"
         sequence:
           - action: switch.turn_off
             target:
               entity_id: !input leds_switch
       - conditions:
           - condition: trigger
-            id: on
+            id: "on"
         sequence:
           - action: switch.turn_on
             target:

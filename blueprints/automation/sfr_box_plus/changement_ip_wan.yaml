@@ -37,22 +37,43 @@ triggers:
     not_from:
       - unavailable
       - unknown
-    not_to:
-      - unavailable
-      - unknown
 
 conditions:
   - condition: template
-    value_template: "{{ trigger.from_state.state != trigger.to_state.state }}"
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.to_state is not none
+         and trigger.from_state.state != trigger.to_state.state }}
 
 actions:
-  - domain: mobile_app
-    type: notify
-    device_id: !input notify_device
-    title: !input title
-    message: >-
-      L'adresse IP publique de la box SFR a changé :
-      {{ trigger.from_state.state }} → {{ trigger.to_state.state }}.
+  - variables:
+      old_ip: "{{ trigger.from_state.state }}"
+  - if:
+      - condition: template
+        value_template: "{{ trigger.to_state.state in ['unavailable', 'unknown'] }}"
+    then:
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: !input wan_ip
+            not_to:
+              - unavailable
+              - unknown
+      - condition: template
+        value_template: "{{ wait.trigger.to_state.state != old_ip }}"
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: !input title
+        message: >-
+          L'adresse IP publique de la box SFR a changé :
+          {{ old_ip }} → {{ wait.trigger.to_state.state }}.
+    else:
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: !input title
+        message: >-
+          L'adresse IP publique de la box SFR a changé :
+          {{ old_ip }} → {{ trigger.to_state.state }}.
 
-mode: queued
-max: 5
+mode: restart

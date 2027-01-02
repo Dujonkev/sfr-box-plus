@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.8.2
+
+- **Blueprint « Mode nuit des voyants LED »** ([#16](https://github.com/Dujonkev/sfr-box-plus/issues/16)) : correction des identifiants de déclencheur `"off"` / `"on"` qui empêchaient le chargement de l'automatisation.
+- **Blueprint « Alerte santé réseau ou CGNAT »** ([#17](https://github.com/Dujonkev/sfr-box-plus/issues/17)) : l'automatisation se charge désormais normalement lorsque le capteur CGNAT facultatif est laissé vide.
+- **Blueprint « Changement d'adresse IP WAN »** ([#18](https://github.com/Dujonkev/sfr-box-plus/issues/18)) : la notification est bien envoyée même lorsque l'adresse IP passe par « inconnu » pendant une coupure, sans fausse alerte au démarrage ni si la même IP revient.
+- **Blueprint « Redémarrage auto si internet est coupé »** ([#19](https://github.com/Dujonkev/sfr-box-plus/issues/19)) : n'annonce plus un redémarrage qui n'a pas eu lieu quand la box n'est plus appairée, et prévient que la box doit être réappairée.
+- Merci à `@chpego` pour ses rapports détaillés et ses tests automatisés !
+
 ## 0.8.1
 
 - **Wi-Fi sur NB6VAC** : les interfaces `wl0`, `wl0.*` (Wi-Fi 2,4 GHz / invité) et `wl1` / `wl1.*` (Wi-Fi 5 GHz) sont désormais reconnues dans les compteurs d'appareils Wi-Fi et les traceurs (merci à SoG sur le forum HACF pour son diagnostic !).
